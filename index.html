@@ -401,6 +401,169 @@ async function showSavedImages(){
 
 showSavedImages();
 
+ 
+async function removeWhiteBackground(){
+
+ const status = document.getElementById("bgStatus");
+ const button = document.getElementById("removeBgBtn");
+
+ try{
+
+  button.disabled = true;
+  status.textContent = "جارٍ إزالة الخلفية...";
+
+  // تحميل الصورة الأصلية
+  const db = await openCharacterDB();
+
+  const original = await new Promise((resolve,reject)=>{
+   const request = db.transaction("images")
+    .objectStore("images").get("character");
+
+   request.onsuccess = ()=>resolve(request.result);
+   request.onerror = ()=>reject(request.error);
+  });
+
+  if(!original){
+   status.textContent = "ارفع صورة الشخصية أولاً";
+   return;
+  }
+
+  // تجهيز الصورة
+  const bitmap = await createImageBitmap(original);
+
+  const scale = Math.min(
+   1,
+   1200 / Math.max(bitmap.width,bitmap.height)
+  );
+
+  const canvas = document.createElement("canvas");
+
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+
+  const ctx = canvas.getContext("2d",{
+   willReadFrequently:true
+  });
+
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();
+
+  const image = ctx.getImageData(
+   0,0,canvas.width,canvas.height
+  );
+
+  const pixels = image.data;
+  const width = canvas.width;
+  const height = canvas.height;
+  const total = width * height;
+
+  // تحديد اللون الأبيض
+  function isWhite(i){
+
+   const r = pixels[i*4];
+   const g = pixels[i*4+1];
+   const b = pixels[i*4+2];
+
+   return r >= 235 &&
+          g >= 235 &&
+          b >= 235 &&
+          Math.max(r,g,b)-Math.min(r,g,b) < 30;
+  }
+
+  // تحديد المناطق البيضاء المتصلة بالحواف
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+
+  let start = 0;
+  let end = 0;
+
+  function add(index){
+
+   if(index < 0 || index >= total) return;
+   if(visited[index]) return;
+   if(!isWhite(index)) return;
+
+   visited[index] = 1;
+   queue[end++] = index;
+  }
+
+  // الحواف العليا والسفلى
+  for(let x=0;x<width;x++){
+   add(x);
+   add((height-1)*width+x);
+  }
+
+  // الحواف اليمنى واليسرى
+  for(let y=0;y<height;y++){
+   add(y*width);
+   add(y*width+width-1);
+  }
+
+  // البحث عن الخلفية
+  while(start < end){
+
+   const index = queue[start++];
+
+   const x = index % width;
+   const y = Math.floor(index/width);
+
+   if(x>0) add(index-1);
+   if(x<width-1) add(index+1);
+   if(y>0) add(index-width);
+   if(y<height-1) add(index+width);
+  }
+
+  // جعل الخلفية شفافة
+  for(let i=0;i<total;i++){
+
+   if(visited[i]){
+    pixels[i*4+3] = 0;
+   }
+
+  }
+
+  ctx.putImageData(image,0,0);
+
+  // حفظ الصورة الجديدة بصيغة PNG
+  const result = await new Promise((resolve,reject)=>{
+
+   canvas.toBlob(blob=>{
+    if(blob) resolve(blob);
+    else reject(new Error("تعذر تجهيز الصورة"));
+   },"image/png");
+
+  });
+
+  await saveImage("character-processed",result);
+
+  // عرض الصورة بعد إزالة الخلفية
+  const preview = document.getElementById("transparentPreview");
+
+  if(preview.dataset.url){
+   URL.revokeObjectURL(preview.dataset.url);
+  }
+
+  const url = URL.createObjectURL(result);
+
+  preview.src = url;
+  preview.dataset.url = url;
+  preview.style.display = "block";
+
+  status.textContent = "✓ تمت إزالة الخلفية وحفظ الصورة!";
+
+ }catch(error){
+
+  console.error(error);
+  status.textContent = "حدث خطأ أثناء معالجة الصورة";
+
+ }finally{
+
+  button.disabled = false;
+
+ }
+
+}
+
 </script>
 
 </body>
