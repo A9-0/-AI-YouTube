@@ -1,9 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI YouTube</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1020;color:white;font-family:Arial,sans-serif;padding:16px}
@@ -26,7 +28,7 @@ input,textarea,select{width:100%;background:#0b1020;color:white;border:1px solid
 textarea{min-height:100px;resize:vertical}
 label{color:#cbd5e1;display:block}
 .preview{display:none;width:150px;max-height:180px;object-fit:contain;margin:10px auto;border-radius:12px}
-.message{color:#34d399;font-size:13px;margin-top:10px}
+.message{color:#34d399;font-size:13px;margin-top:10px;line-height:1.7}
 .muted{color:#9ca3af;font-size:13px;line-height:1.7}
 hr{border:0;border-top:1px solid #34425c;margin:20px 0}
 .video-card{background:#0b1020;border:1px solid #34425c;border-radius:12px;padding:14px;margin-top:12px}
@@ -37,929 +39,1096 @@ hr{border:0;border-top:1px solid #34425c;margin:20px 0}
 .actions button{flex:1;min-width:100px}
 .scene-card{background:#151e32;border:1px solid #34425c;border-radius:10px;padding:12px;margin:10px 0}
 .scene-card h4{margin:0 0 8px;color:#7dd3fc}
-.scene-card pre{margin:0}
+.scene-card pre{margin:0;white-space:pre-wrap;line-height:1.8}
+.scene-image{display:block;width:100%;max-width:520px;min-height:180px;max-height:360px;object-fit:contain;background:#0b1020;border-radius:10px;margin:12px auto}
+.scene-image-status{color:#9ca3af;font-size:13px;text-align:center;padding:12px}
 </style>
 </head>
+
 <body>
+
 <header>
- <div class="logo">▶</div>
- <h1>AI YouTube</h1>
- <p>مدير قناتك الذكي</p>
+<div class="logo">▶</div>
+<h1>AI YouTube</h1>
+<p>مدير قناتك الذكي</p>
 </header>
 
 <main class="container">
 
 <div class="card">
- <h2>مرحباً بك في مركز الإدارة</h2>
- <p class="status">● لوحة الإدارة تعمل</p>
- <p>من هنا ستدير تخطيط القصص والفيديوهات وتجهيز القناة.</p>
- <p class="muted">خدمات الذكاء الاصطناعي والنشر الحقيقي تحتاج إلى توصيل الخدمات الخاصة بها.</p>
+<h2>مرحباً بك في مركز الإدارة</h2>
+<p class="status">● لوحة الإدارة تعمل</p>
+<p>من هنا ستدير تخطيط القصص والفيديوهات وتجهيز القناة.</p>
+<p class="muted">خدمات الذكاء الاصطناعي والنشر الحقيقي تحتاج إلى توصيل الخدمات الخاصة بها.</p>
 </div>
 
 <div class="card">
- <h2>🤖 مهام الذكاء الاصطناعي</h2>
- <div class="item">🧠 التفكير واختيار القصص</div>
- <div class="item">📝 كتابة السيناريو</div>
- <div class="item">🎬 صناعة الفيديوهات</div>
- <div class="item">🖼️ تصميم الصور المصغرة</div>
- <div class="item">🎙️ التعليق الصوتي</div>
- <div class="item">📅 اختيار مواعيد النشر</div>
- <div class="item">📊 تحليل أداء القناة</div>
- <p class="muted" id="aiConnectionStatus">حالة الاتصال: لم يتم اختبار الاتصال بعد.</p>
+<h2>🤖 مهام الذكاء الاصطناعي</h2>
+<div class="item">🧠 التفكير واختيار القصص</div>
+<div class="item">📝 كتابة السيناريو</div>
+<div class="item">🎬 صناعة الفيديوهات</div>
+<div class="item">🖼️ تصميم الصور المصغرة</div>
+<div class="item">🎙️ التعليق الصوتي</div>
+<div class="item">📅 اختيار مواعيد النشر</div>
+<div class="item">📊 تحليل أداء القناة</div>
+<p class="muted" id="aiConnectionStatus">حالة الاتصال: لم يتم اختبار الاتصال بعد.</p>
+<button class="secondary" onclick="testConnection()">اختبار اتصال الذكاء الاصطناعي</button>
 </div>
 
 <div class="card">
- <h2>🧠 مركز تخطيط الفيديوهات</h2>
- <p class="muted">اكتب موضوع الفيديو وسيقوم الذكاء الاصطناعي بإنشاء السيناريو.</p>
+<h2>🧠 مركز تخطيط الفيديوهات</h2>
+<p class="muted">اكتب موضوع الفيديو وسيقوم الذكاء الاصطناعي بإنشاء السيناريو.</p>
 
- <label>موضوع الفيديو</label>
- <textarea id="videoTopic" placeholder="مثلاً: كيف بدأت صناعة الغسالات؟"></textarea>
+<label>موضوع الفيديو</label>
+<textarea id="videoTopic" placeholder="مثلاً: كيف بدأت صناعة الغسالات؟"></textarea>
 
- <label>نوع الفيديو</label>
- <select id="videoStyle">
-  <option>قصة مشوقة</option>
-  <option>معلومات وحقائق</option>
-  <option>تعليمي</option>
-  <option>كوميدي</option>
-  <option>تاريخي</option>
- </select>
+<label>نوع الفيديو</label>
+<select id="videoStyle">
+<option>قصة مشوقة</option>
+<option>معلومات وحقائق</option>
+<option>تعليمي</option>
+<option>كوميدي</option>
+<option>تاريخي</option>
+</select>
 
- <label>مدة الفيديو</label>
- <select id="videoDuration">
-  <option value="90">90 ثانية</option>
-  <option value="120" selected>120 ثانية</option>
-  <option value="150">150 ثانية</option>
- </select>
+<label>مدة الفيديو</label>
+<select id="videoDuration">
+<option value="90">90 ثانية</option>
+<option value="120" selected>120 ثانية</option>
+<option value="150">150 ثانية</option>
+</select>
 
- <button id="createDraftBtn" onclick="createDraft()">إنشاء سيناريو بالذكاء الاصطناعي</button>
- <p id="draftStatus" class="message"></p>
+<button id="createDraftBtn" onclick="createDraft()">إنشاء سيناريو بالذكاء الاصطناعي</button>
+<p id="draftStatus" class="message"></p>
 
- <div id="draftResult" hidden>
-  <hr>
-  <h3>📝 مسودة الفيديو</h3>
+<div id="draftResult" hidden>
+<hr>
+<h3>📝 مسودة الفيديو</h3>
 
-  <label>العنوان</label>
-  <input id="draftTitle">
+<label>العنوان</label>
+<input id="draftTitle">
 
-  <label>السيناريو</label>
-  <textarea id="draftScript" style="min-height:260px"></textarea>
+<label>السيناريو</label>
+<textarea id="draftScript" style="min-height:260px"></textarea>
 
-  <button class="success" onclick="convertToScenes()">🎬 تحويل السيناريو إلى مشاهد</button>
+<button class="success" id="convertScenesBtn" onclick="convertToScenes()">🎬 تحويل السيناريو إلى مشاهد وصناعة الصور</button>
 
-  <div id="scenesResult" hidden>
-   <hr>
-   <h3>🎞️ مشاهد الفيديو</h3>
-   <p class="muted">تم تقسيم النص إلى مقاطع حسب عناوين المشاهد. يمكنك مراجعتها قبل الحفظ.</p>
-   <div id="scenesList"></div>
-  </div>
+<div id="scenesResult" hidden>
+<hr>
+<h3>🎞️ مشاهد الفيديو</h3>
+<p class="muted">سيتم إنشاء صورة لكل مشهد وعرضها هنا.</p>
+<div id="scenesList"></div>
+</div>
 
-  <button onclick="saveDraft()" id="saveDraftBtn">حفظ في قائمة الفيديوهات</button>
-  <button class="secondary" onclick="cancelDraft()">إلغاء</button>
- </div>
+<button onclick="saveDraft()">حفظ في قائمة الفيديوهات</button>
+<button class="secondary" onclick="cancelDraft()">إلغاء</button>
+</div>
 </div>
 
 <div class="card">
- <h2>🎬 فيديوهاتي المخطط لها</h2>
- <p class="muted">يمكنك عرض السيناريوهات وتعديلها وحذفها.</p>
- <div id="videoList"></div>
+<h2>🎬 فيديوهاتي المخطط لها</h2>
+<p class="muted">يمكنك عرض السيناريوهات وتعديلها وحذفها.</p>
+<div id="videoList"></div>
 </div>
 
 <div class="card">
- <h2>📜 قوانين القناة</h2>
+<h2>📜 قوانين القناة</h2>
 
- <label>أنواع المحتوى المسموح</label>
- <textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
+<label>أنواع المحتوى المسموح</label>
+<textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
 
- <label>المحتوى الممنوع</label>
- <textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة، وافصل بينها بفواصل أو أسطر"></textarea>
+<label>المحتوى الممنوع</label>
+<textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة"></textarea>
 
- <label>قواعد إضافية</label>
- <textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
+<label>قواعد إضافية</label>
+<textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
 
- <button onclick="saveRules()">حفظ القوانين</button>
- <p id="rulesStatus" class="message">الحفظ التلقائي مفعل</p>
+<button onclick="saveRules()">حفظ القوانين</button>
+<p id="rulesStatus" class="message">الحفظ التلقائي مفعل</p>
 </div>
 
 <div class="card">
- <h2>🎭 شخصيتي 2D</h2>
- <p>ارفع صورة شخصيتك الأساسية.</p>
+<h2>🎭 شخصيتي 2D</h2>
+<p>ارفع صورة شخصيتك الأساسية.</p>
 
- <label>الصورة الأساسية</label>
- <input type="file" id="characterImage" accept="image/*">
- <img id="characterPreview" class="preview">
+<label>الصورة الأساسية</label>
+<input type="file" id="characterImage" accept="image/*">
+<img id="characterPreview" class="preview">
 
- <button id="removeBgBtn" onclick="removeWhiteBackground()">إزالة الخلفية البيضاء</button>
- <img id="transparentPreview" class="preview">
+<button id="removeBgBtn" onclick="removeWhiteBackground()">إزالة الخلفية البيضاء</button>
+<img id="transparentPreview" class="preview">
 
- <p id="bgStatus" class="message">ارفع صورة الشخصية أولاً</p>
+<p id="bgStatus" class="message">ارفع صورة الشخصية أولاً</p>
 
- <hr>
- <h3>🧩 أجزاء الشخصية</h3>
+<hr>
+<h3>🧩 أجزاء الشخصية</h3>
 
- <label>صورة الرأس</label>
- <input type="file" id="headImage" accept="image/*">
- <img id="headPreview" class="preview">
+<label>صورة الرأس</label>
+<input type="file" id="headImage" accept="image/*">
+<img id="headPreview" class="preview">
 
- <label>صورة اليد اليمنى</label>
- <input type="file" id="rightHandImage" accept="image/*">
- <img id="rightHandPreview" class="preview">
+<label>صورة اليد اليمنى</label>
+<input type="file" id="rightHandImage" accept="image/*">
+<img id="rightHandPreview" class="preview">
 
- <label>صورة اليد اليسرى</label>
- <input type="file" id="leftHandImage" accept="image/*">
- <img id="leftHandPreview" class="preview">
+<label>صورة اليد اليسرى</label>
+<input type="file" id="leftHandImage" accept="image/*">
+<img id="leftHandPreview" class="preview">
 
- <p class="muted">يتم حفظ الصور في قاعدة بيانات محلية على جهازك.</p>
- <p id="imageStatus" class="message"></p>
+<p class="muted">يتم حفظ الصور في قاعدة بيانات محلية على جهازك.</p>
+<p id="imageStatus" class="message"></p>
 </div>
 
 <div class="card">
- <h2>🎥 إعدادات الفيديو</h2>
- <p>المدة: من 90 إلى 150 ثانية</p>
- <p>اللغة: العربية</p>
- <p>نوع الرسوم: 2D</p>
- <p>النشر: حسب نشاط القناة</p>
- <p>مراجعة الفيديو: قبل النشر</p>
+<h2>🎥 إعدادات الفيديو</h2>
+<p>المدة: من 90 إلى 150 ثانية</p>
+<p>اللغة: العربية</p>
+<p>نوع الرسوم: 2D</p>
+<p>النشر: حسب نشاط القناة</p>
+<p>مراجعة الفيديو: قبل النشر</p>
 </div>
 
 <div class="card">
- <h2>📤 ربط قناة يوتيوب</h2>
- <p>لم يتم ربط القناة بعد.</p>
- <p class="muted">سيتم إعداد الربط الرسمي والآمن لاحقاً. لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.</p>
- <button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">إعداد الربط</button>
+<h2>📤 ربط قناة يوتيوب</h2>
+<p>لم يتم ربط القناة بعد.</p>
+<p class="muted">سيتم إعداد الربط الرسمي والآمن لاحقاً. لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.</p>
+<button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">إعداد الربط</button>
 </div>
 
 </main>
 
 <script>
+
 const WORKER_URL="https://ai-youtube.mohamedail656t.workers.dev/";
 const RULE_KEY="aiYoutubeRules";
 const VIDEO_KEY="aiYoutubeVideos";
+
 let currentDraft=null;
+let activeImageUrls=new Set();
 
 function getElement(id){
- return document.getElementById(id);
+return document.getElementById(id);
 }
 
 function showMessage(id,message){
- getElement(id).textContent=message;
+getElement(id).textContent=message;
 }
 
 function safeParse(value,fallback){
- try{
-  return JSON.parse(value)??fallback;
- }catch(error){
-  return fallback;
- }
+try{
+return JSON.parse(value)??fallback;
+}catch(error){
+return fallback;
 }
+}
+
+// الاتصال بالخادم
+
+async function sendToAI(payload){
+const response=await fetch(WORKER_URL,{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify(payload)
+});
+
+const text=await response.text();
+let data;
+
+try{
+data=JSON.parse(text);
+}catch(error){
+throw new Error("استجابة الخادم غير مفهومة.");
+}
+
+if(!response.ok||!data.success){
+throw new Error(data.details||data.error||"فشل الطلب.");
+}
+
+return data;
+}
+
+async function testConnection(){
+const status=getElement("aiConnectionStatus");
+status.textContent="جارٍ اختبار الاتصال...";
+
+try{
+const response=await fetch(WORKER_URL);
+const data=await response.json();
+
+if(!response.ok||!data.success){
+throw new Error(data.error||"فشل الاتصال");
+}
+
+status.textContent="✓ الاتصال بالخادم يعمل بنجاح.";
+}catch(error){
+status.textContent="تعذر الاتصال: "+error.message;
+}
+}
+
+// القوانين
 
 const ruleFields=["allowed","forbidden","extra"];
 
 function getRules(){
- return safeParse(localStorage.getItem(RULE_KEY),{});
+return safeParse(localStorage.getItem(RULE_KEY),{});
 }
 
 function saveRules(){
- try{
-  const rules={};
-  ruleFields.forEach(id=>rules[id]=getElement(id).value);
-  localStorage.setItem(RULE_KEY,JSON.stringify(rules));
-  showMessage("rulesStatus","✓ تم حفظ قوانين القناة بنجاح");
- }catch(error){
-  console.error(error);
-  showMessage("rulesStatus","تعذر الحفظ في المتصفح");
- }
+try{
+const rules={};
+ruleFields.forEach(id=>rules[id]=getElement(id).value);
+localStorage.setItem(RULE_KEY,JSON.stringify(rules));
+showMessage("rulesStatus","✓ تم حفظ قوانين القناة بنجاح");
+}catch(error){
+showMessage("rulesStatus","تعذر الحفظ في المتصفح");
+}
 }
 
 function loadRules(){
- const rules=getRules();
- ruleFields.forEach(id=>getElement(id).value=rules[id]||"");
+const rules=getRules();
+ruleFields.forEach(id=>getElement(id).value=rules[id]||"");
 }
 
 ruleFields.forEach(id=>{
- getElement(id).addEventListener("input",saveRules);
+getElement(id).addEventListener("input",saveRules);
 });
 
 function checkTopicRules(topic){
- const forbiddenText=(getRules().forbidden||"").trim();
+const words=(getRules().forbidden||"")
+.split(/[\n,،;؛]+/)
+.map(x=>x.trim())
+.filter(Boolean);
 
- if(!forbiddenText)return true;
+const blocked=words.find(word=>
+topic.toLowerCase().includes(word.toLowerCase())
+);
 
- const words=forbiddenText
-  .split(/[\n,،;؛]+/)
-  .map(word=>word.trim())
-  .filter(Boolean);
-
- const blocked=words.find(word=>
-  topic.toLowerCase().includes(word.toLowerCase())
- );
-
- if(blocked){
-  showMessage("draftStatus","الموضوع قد يتعارض مع قوانين القناة: "+blocked);
-  return false;
- }
-
- return true;
+if(blocked){
+showMessage("draftStatus","الموضوع قد يتعارض مع قوانين القناة: "+blocked);
+return false;
 }
+
+return true;
+}
+
+// إنشاء السيناريو
 
 async function createDraft(){
- const topic=getElement("videoTopic").value.trim();
- const style=getElement("videoStyle").value;
- const duration=getElement("videoDuration").value;
- const status=getElement("draftStatus");
- const button=getElement("createDraftBtn");
+const topic=getElement("videoTopic").value.trim();
+const style=getElement("videoStyle").value;
+const duration=Number(getElement("videoDuration").value);
+const button=getElement("createDraftBtn");
 
- if(!topic){
-  status.textContent="اكتب موضوع الفيديو أولاً.";
-  return;
- }
-
- if(!checkTopicRules(topic))return;
-
- button.disabled=true;
- button.textContent="🤖 الذكاء الاصطناعي يكتب الآن...";
- status.textContent="جارٍ الاتصال بالذكاء الاصطناعي...";
-
- try{
-  const response=await fetch(WORKER_URL,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    topic,
-    style,
-    duration:Number(duration)
-   })
-  });
-
-  const responseText=await response.text();
-  let data;
-
-  try{
-   data=JSON.parse(responseText);
-  }catch(error){
-   throw new Error("الخادم أرسل استجابة غير مفهومة.");
-  }
-
-  if(!response.ok){
-   throw new Error(
-    data.details||data.error||"خطأ في الاتصال بالخادم: "+response.status
-   );
-  }
-
-  if(!data.success){
-   throw new Error(data.details||data.error||"فشل إنشاء السيناريو.");
-  }
-
-  let script="";
-
-  if(typeof data.script==="string"){
-   script=data.script;
-  }else if(data.script){
-   script=JSON.stringify(data.script,null,2);
-  }
-
-  if(!script){
-   throw new Error("لم يرجع الذكاء الاصطناعي أي سيناريو.");
-  }
-
-  const title=topic.length>65?topic.slice(0,65)+"...":topic;
-
-  currentDraft={
-   id:Date.now(),
-   title,
-   topic,
-   style,
-   duration,
-   script,
-   state:"مسودة بالذكاء الاصطناعي",
-   scenes:[]
-  };
-
-  getElement("draftTitle").value=title;
-  getElement("draftScript").value=script;
-  getElement("scenesResult").hidden=true;
-  getElement("scenesList").replaceChildren();
-  getElement("draftResult").hidden=false;
-
-  status.textContent="✓ تم إنشاء السيناريو بواسطة الذكاء الاصطناعي!";
-  getElement("aiConnectionStatus").textContent="✓ تم الاتصال بالذكاء الاصطناعي بنجاح.";
-
- }catch(error){
-  console.error(error);
-  status.textContent="تعذر إنشاء السيناريو: "+error.message;
-  getElement("aiConnectionStatus").textContent="تعذر الاتصال بالذكاء الاصطناعي.";
- }finally{
-  button.disabled=false;
-  button.textContent="إنشاء سيناريو بالذكاء الاصطناعي";
- }
+if(!topic){
+showMessage("draftStatus","اكتب موضوع الفيديو أولاً.");
+return;
 }
 
-// تقسيم النص محلياً اعتماداً على عناوين المشاهد الموجودة في السيناريو.
+if(!checkTopicRules(topic))return;
+
+button.disabled=true;
+button.textContent="🤖 الذكاء الاصطناعي يكتب الآن...";
+showMessage("draftStatus","جارٍ الاتصال بالذكاء الاصطناعي...");
+
+try{
+const data=await sendToAI({topic,style,duration});
+
+const script=typeof data.script==="string"
+?data.script
+:JSON.stringify(data.script||"");
+
+if(!script.trim()){
+throw new Error("لم يرجع الذكاء الاصطناعي أي سيناريو.");
+}
+
+currentDraft={
+id:Date.now(),
+title:topic.length>65?topic.slice(0,65)+"...":topic,
+topic,
+style,
+duration,
+script,
+state:"مسودة بالذكاء الاصطناعي",
+scenes:[]
+};
+
+getElement("draftTitle").value=currentDraft.title;
+getElement("draftScript").value=script;
+getElement("scenesResult").hidden=true;
+getElement("scenesList").replaceChildren();
+getElement("draftResult").hidden=false;
+
+showMessage("draftStatus","✓ تم إنشاء السيناريو بنجاح!");
+getElement("aiConnectionStatus").textContent="✓ تم الاتصال بالذكاء الاصطناعي.";
+
+}catch(error){
+console.error(error);
+showMessage("draftStatus","تعذر إنشاء السيناريو: "+error.message);
+}finally{
+button.disabled=false;
+button.textContent="إنشاء سيناريو بالذكاء الاصطناعي";
+}
+}
+
+// تقسيم السيناريو
+
 function parseScenes(script){
- const lines=String(script||"").split(/\r?\n/);
- const scenes=[];
- let current=null;
+const lines=String(script||"").split(/\r?\n/);
+const scenes=[];
+let current=null;
 
- const headingPattern=/^(?:المشهد\s*(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)|scene\s*\d+|المقدمة|الخاتمة|المشهد الختامي)\s*[:：\-–—]*/i;
+const heading=/^(?:#+\s*)?(?:المشهد\s*(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)|scene\s*\d+|المقدمة|الخاتمة|المشهد الختامي)\s*[:：\-–—]*/i;
 
- function saveCurrent(){
-  if(current&&current.text.trim())scenes.push(current);
- }
-
- lines.forEach(line=>{
-  const trimmed=line.trim();
-
-  if(headingPattern.test(trimmed)){
-   saveCurrent();
-   current={
-    title:trimmed.replace(/^#+\s*/,""),
-    text:""
-   };
-  }else if(current){
-   current.text+=line+"\n";
-  }
- });
-
- saveCurrent();
-
- if(scenes.length===0){
-  const paragraphs=String(script||"")
-   .split(/\n\s*\n/)
-   .map(x=>x.trim())
-   .filter(Boolean);
-
-  if(paragraphs.length>1){
-   paragraphs.forEach((part,index)=>{
-    scenes.push({
-     title:"المشهد "+(index+1),
-     text:part
-    });
-   });
-  }else if(String(script||"").trim()){
-   scenes.push({
-    title:"السيناريو الكامل",
-    text:String(script).trim()
-   });
-  }
- }
-
- return scenes;
+function saveCurrent(){
+if(current&&current.text.trim()){
+current.text=current.text.trim();
+scenes.push(current);
+}
 }
 
-function renderSceneCards(container,scenes){
- container.replaceChildren();
+lines.forEach(line=>{
+const trimmed=line.trim();
 
- if(!Array.isArray(scenes)||!scenes.length){
-  const empty=document.createElement("p");
-  empty.className="muted";
-  empty.textContent="لا توجد مشاهد لعرضها.";
-  container.appendChild(empty);
-  return;
- }
+if(heading.test(trimmed)){
+saveCurrent();
+current={title:trimmed.replace(/^#+\s*/,""),text:""};
+}else if(current){
+current.text+=line+"\n";
+}
+});
 
- scenes.forEach((scene,index)=>{
-  const card=document.createElement("div");
-  card.className="scene-card";
+saveCurrent();
 
-  const title=document.createElement("h4");
-  title.textContent="🎬 "+(scene.title||"المشهد "+(index+1));
+if(!scenes.length){
+const paragraphs=String(script||"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
 
-  const content=document.createElement("pre");
-  content.textContent=scene.text||"";
-
-  card.append(title,content);
-  container.appendChild(card);
- });
+paragraphs.forEach((part,index)=>{
+scenes.push({
+title:"المشهد "+(index+1),
+text:part
+});
+});
 }
 
-function convertToScenes(){
- const script=getElement("draftScript").value.trim();
-
- if(!script){
-  showMessage("draftStatus","اكتب السيناريو أولاً.");
-  return;
- }
-
- const scenes=parseScenes(script);
-
- if(currentDraft)currentDraft.scenes=scenes;
-
- renderSceneCards(getElement("scenesList"),scenes);
- getElement("scenesResult").hidden=false;
-
- showMessage(
-  "draftStatus",
-  "✓ تم تقسيم السيناريو إلى "+scenes.length+" مشهد. راجعها ثم احفظ الفيديو."
- );
+return scenes;
 }
 
-function getSavedVideos(){
- return safeParse(localStorage.getItem(VIDEO_KEY),[]);
-}
+// قاعدة بيانات الصور
 
-function saveVideos(videos){
- localStorage.setItem(VIDEO_KEY,JSON.stringify(videos));
-}
-
-function saveDraft(){
- if(!currentDraft)return;
-
- const title=getElement("draftTitle").value.trim();
- const script=getElement("draftScript").value;
-
- if(!title){
-  alert("اكتب عنوان الفيديو أولاً.");
-  return;
- }
-
- if(!script.trim()){
-  alert("اكتب السيناريو أولاً.");
-  return;
- }
-
- try{
-  currentDraft.title=title;
-  currentDraft.script=script;
-
-  // إعادة التقسيم عند الحفظ حتى لا نحفظ مشاهد قديمة بعد تعديل النص.
-  currentDraft.scenes=parseScenes(script);
-
-  const videos=getSavedVideos();
-  const existingIndex=videos.findIndex(
-   video=>video.id===currentDraft.id
-  );
-
-  if(existingIndex>=0){
-   videos[existingIndex]=currentDraft;
-  }else{
-   videos.unshift(currentDraft);
-  }
-
-  saveVideos(videos);
-
-  showMessage("draftStatus","✓ تم حفظ الفيديو والمشاهد بنجاح");
-  getElement("draftResult").hidden=true;
-  getElement("videoTopic").value="";
-
-  currentDraft=null;
-  showVideos();
-
- }catch(error){
-  console.error(error);
-  showMessage("draftStatus","تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.");
- }
-}
-
-function cancelDraft(){
- currentDraft=null;
- getElement("draftResult").hidden=true;
- getElement("scenesResult").hidden=true;
- getElement("scenesList").replaceChildren();
- showMessage("draftStatus","تم إلغاء المسودة الحالية.");
-}
-
-function showVideos(){
- const list=getElement("videoList");
- const videos=getSavedVideos();
-
- list.replaceChildren();
-
- if(!videos.length){
-  const empty=document.createElement("p");
-  empty.className="muted";
-  empty.textContent="لا توجد فيديوهات محفوظة حتى الآن.";
-  list.appendChild(empty);
-  return;
- }
-
- videos.forEach(video=>{
-  const card=document.createElement("div");
-  card.className="video-card";
-
-  const heading=document.createElement("h3");
-  heading.textContent=video.title||"بدون عنوان";
-
-  const info=document.createElement("p");
-  info.className="muted";
-  info.textContent=(video.style||"")+" • "+(video.duration||"")+" ثانية";
-
-  const tag=document.createElement("span");
-  tag.className="tag";
-  tag.textContent=video.state||"مسودة";
-
-  const actions=document.createElement("div");
-  actions.className="actions";
-
-  const preview=document.createElement("button");
-  preview.className="secondary";
-  preview.textContent="عرض السيناريو والمشاهد";
-  preview.onclick=()=>showScript(video.id);
-
-  const edit=document.createElement("button");
-  edit.className="success";
-  edit.textContent="تعديل";
-  edit.onclick=()=>editVideo(video.id);
-
-  const remove=document.createElement("button");
-  remove.className="delete";
-  remove.textContent="حذف";
-  remove.onclick=()=>deleteVideo(video.id);
-
-  actions.append(preview,edit,remove);
-  card.append(heading,info,tag,actions);
-  list.appendChild(card);
- });
-}
-
-function showScript(id){
- const video=getSavedVideos().find(item=>item.id===id);
- if(!video)return;
-
- const old=getElement("scriptViewer");
- if(old)old.remove();
-
- const box=document.createElement("div");
- box.id="scriptViewer";
- box.className="video-card";
-
- const heading=document.createElement("h3");
- heading.textContent=video.title||"بدون عنوان";
-
- const scriptHeading=document.createElement("h4");
- scriptHeading.textContent="📝 السيناريو";
-
- const script=document.createElement("pre");
- script.textContent=video.script||"";
-
- const scenesHeading=document.createElement("h4");
- scenesHeading.textContent="🎞️ مشاهد الفيديو";
-
- const scenesContainer=document.createElement("div");
-
- const savedScenes=
-  Array.isArray(video.scenes)&&video.scenes.length
-  ?video.scenes
-  :parseScenes(video.script||"");
-
- renderSceneCards(scenesContainer,savedScenes);
-
- const close=document.createElement("button");
- close.className="secondary";
- close.textContent="إغلاق";
- close.onclick=()=>box.remove();
-
- box.append(
-  heading,
-  scriptHeading,
-  script,
-  scenesHeading,
-  scenesContainer,
-  close
- );
-
- getElement("videoList").prepend(box);
-}
-
-function editVideo(id){
- const video=getSavedVideos().find(item=>item.id===id);
- if(!video)return;
-
- currentDraft={...video};
-
- getElement("videoTopic").value=video.topic||"";
- getElement("videoStyle").value=video.style||"قصة مشوقة";
- getElement("videoDuration").value=String(video.duration||120);
- getElement("draftTitle").value=video.title||"";
- getElement("draftScript").value=video.script||"";
-
- const scenes=
-  Array.isArray(video.scenes)&&video.scenes.length
-  ?video.scenes
-  :parseScenes(video.script||"");
-
- currentDraft.scenes=scenes;
-
- renderSceneCards(getElement("scenesList"),scenes);
- getElement("scenesResult").hidden=!scenes.length;
- getElement("draftResult").hidden=false;
-
- showMessage(
-  "draftStatus",
-  "أنت تعدل مسودة محفوظة. احفظ التعديلات لتحديثها."
- );
-
- window.scrollTo({
-  top:getElement("draftResult").getBoundingClientRect().top+window.scrollY-100,
-  behavior:"smooth"
- });
-}
-
-function deleteVideo(id){
- if(!confirm("هل تريد حذف هذه المسودة؟"))return;
-
- const videos=getSavedVideos().filter(video=>video.id!==id);
-
- try{
-  saveVideos(videos);
-  showVideos();
- }catch(error){
-  alert("تعذر حذف المسودة.");
- }
-}
-
-// IndexedDB لصور الشخصية
 function openCharacterDB(){
- return new Promise((resolve,reject)=>{
-  if(!window.indexedDB){
-   reject(new Error("المتصفح لا يدعم قاعدة بيانات الصور."));
-   return;
-  }
+return new Promise((resolve,reject)=>{
+const request=indexedDB.open("AIYouTubeDB",1);
 
-  const request=indexedDB.open("AIYouTubeDB",1);
+request.onupgradeneeded=()=>{
+const db=request.result;
+if(!db.objectStoreNames.contains("images")){
+db.createObjectStore("images");
+}
+};
 
-  request.onupgradeneeded=()=>{
-   const db=request.result;
-
-   if(!db.objectStoreNames.contains("images")){
-    db.createObjectStore("images");
-   }
-  };
-
-  request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
- });
+request.onsuccess=()=>resolve(request.result);
+request.onerror=()=>reject(request.error);
+});
 }
 
 async function saveImage(key,file){
- const db=await openCharacterDB();
+const db=await openCharacterDB();
 
- return new Promise((resolve,reject)=>{
-  const transaction=db.transaction("images","readwrite");
+return new Promise((resolve,reject)=>{
+const transaction=db.transaction("images","readwrite");
+transaction.objectStore("images").put(file,key);
 
-  transaction.objectStore("images").put(file,key);
+transaction.oncomplete=()=>{
+db.close();
+resolve();
+};
 
-  transaction.oncomplete=()=>{
-   db.close();
-   resolve();
-  };
+transaction.onerror=()=>{
+const error=transaction.error;
+db.close();
+reject(error);
+};
 
-  transaction.onerror=()=>{
-   const error=transaction.error;
-   db.close();
-   reject(error);
-  };
- });
+transaction.onabort=()=>{
+const error=transaction.error;
+db.close();
+reject(error);
+};
+});
 }
 
+async function getStoredImageURL(key){
+const db=await openCharacterDB();
+
+return new Promise((resolve,reject)=>{
+const transaction=db.transaction("images","readonly");
+const request=transaction.objectStore("images").get(key);
+
+request.onsuccess=()=>{
+const file=request.result;
+resolve(file?URL.createObjectURL(file):"");
+};
+
+request.onerror=()=>reject(request.error);
+
+transaction.oncomplete=()=>db.close();
+transaction.onerror=()=>db.close();
+transaction.onabort=()=>db.close();
+});
+}
+
+function makeImageURL(blob){
+const url=URL.createObjectURL(blob);
+activeImageUrls.add(url);
+return url;
+}
+
+// عرض المشاهد
+
+async function renderSceneCards(container,scenes){
+container.replaceChildren();
+
+if(!scenes.length){
+const empty=document.createElement("p");
+empty.className="muted";
+empty.textContent="لا توجد مشاهد.";
+container.appendChild(empty);
+return;
+}
+
+for(let i=0;i<scenes.length;i++){
+const scene=scenes[i];
+
+const card=document.createElement("div");
+card.className="scene-card";
+
+const title=document.createElement("h4");
+title.textContent="🎬 "+scene.title;
+
+const content=document.createElement("pre");
+content.textContent=scene.text||"";
+
+card.append(title);
+
+if(scene.imageKey){
+const status=document.createElement("p");
+status.className="scene-image-status";
+status.textContent="جارٍ تحميل الصورة...";
+card.appendChild(status);
+
+try{
+const url=await getStoredImageURL(scene.imageKey);
+
+if(url){
+activeImageUrls.add(url);
+
+const image=document.createElement("img");
+image.className="scene-image";
+image.alt=scene.title;
+image.src=url;
+
+image.onload=()=>status.remove();
+image.onerror=()=>{
+status.textContent="تعذر عرض الصورة.";
+URL.revokeObjectURL(url);
+activeImageUrls.delete(url);
+};
+
+card.appendChild(image);
+}else{
+status.textContent="لم يتم العثور على الصورة.";
+}
+}catch(error){
+status.textContent="تعذر تحميل الصورة.";
+}
+
+}else if(scene.imageError){
+const error=document.createElement("p");
+error.className="scene-image-status";
+error.textContent="تعذر إنشاء الصورة: "+scene.imageError;
+card.appendChild(error);
+}else{
+const waiting=document.createElement("p");
+waiting.className="scene-image-status";
+waiting.textContent="لم يتم إنشاء صورة لهذا المشهد بعد.";
+card.appendChild(waiting);
+}
+
+card.appendChild(content);
+container.appendChild(card);
+}
+}
+
+// إنشاء صور المشاهد
+
+async function convertToScenes(){
+const script=getElement("draftScript").value.trim();
+const button=getElement("convertScenesBtn");
+
+if(!script||!currentDraft){
+showMessage("draftStatus","أنشئ السيناريو أولاً.");
+return;
+}
+
+const parsed=parseScenes(script);
+
+if(!parsed.length){
+showMessage("draftStatus","لا توجد مشاهد.");
+return;
+}
+
+// الاحتفاظ بالصور القديمة إذا لم يتغير نص المشهد
+const oldScenes=currentDraft.scenes||[];
+
+const scenes=parsed.map((scene,index)=>{
+const old=oldScenes[index];
+
+if(old&&old.text===scene.text){
+return {...scene,imageKey:old.imageKey||"",imageError:old.imageError||""};
+}
+
+return {...scene,imageKey:"",imageError:""};
+});
+
+currentDraft.scenes=scenes;
+
+getElement("scenesResult").hidden=false;
+
+button.disabled=true;
+button.textContent="🖼️ جارٍ إنشاء الصور...";
+
+const container=getElement("scenesList");
+container.replaceChildren();
+
+const progress=document.createElement("p");
+progress.className="message";
+container.appendChild(progress);
+
+let completed=0;
+let failed=0;
+
+try{
+
+for(let i=0;i<scenes.length;i++){
+const scene=scenes[i];
+
+if(scene.imageKey){
+try{
+const existing=await getStoredImageURL(scene.imageKey);
+if(existing){
+URL.revokeObjectURL(existing);
+activeImageUrls.delete(existing);
+completed++;
+continue;
+}
+}catch(error){
+console.error(error);
+}
+}
+
+progress.textContent="جارٍ إنشاء صورة المشهد "+(i+1)+" من "+scenes.length;
+
+try{
+
+const prompt=
+"Create one professional high quality 2D cartoon illustration. "+
+"Scene: "+scene.text+
+". Expressive characters, detailed background, cinematic composition, "+
+"consistent professional 2D animation style, no text, no subtitles.";
+
+const data=await sendToAI({
+action:"generate-image",
+prompt:prompt.slice(0,1800)
+});
+
+if(!data.image){
+throw new Error("الخادم لم يرجع صورة.");
+}
+
+let imageResponse;
+
+if(data.image.startsWith("data:")){
+imageResponse=await fetch(data.image);
+}else{
+throw new Error("صيغة الصورة غير صحيحة.");
+}
+
+if(!imageResponse.ok){
+throw new Error("تعذر تحميل الصورة.");
+}
+
+const blob=await imageResponse.blob();
+
+if(!blob.type.startsWith("image/")){
+throw new Error("البيانات المستلمة ليست صورة.");
+}
+
+const key="video-"+currentDraft.id+"-scene-"+i;
+
+await saveImage(key,blob);
+
+scene.imageKey=key;
+scene.imageError="";
+
+completed++;
+
+}catch(error){
+console.error(error);
+scene.imageKey="";
+scene.imageError=error.message;
+failed++;
+}
+
+await renderSceneCards(container,scenes);
+
+progress.textContent="تم إنشاء "+completed+" من "+scenes.length+
+(failed?" صورة، وفشل "+failed+".":" صورة بنجاح.");
+}
+
+if(failed===0){
+showMessage("draftStatus","✓ تم إنشاء جميع صور المشاهد وحفظها. احفظ الفيديو الآن.");
+}else{
+showMessage("draftStatus","تم إنشاء "+completed+" صور، وفشل "+failed+". اضغط مجدداً لإعادة المحاولة.");
+}
+
+}catch(error){
+console.error(error);
+showMessage("draftStatus","حدث خطأ: "+error.message);
+}finally{
+button.disabled=false;
+button.textContent="🎬 تحويل السيناريو إلى مشاهد وصناعة الصور";
+}
+}
+
+// حفظ الفيديوهات
+
+function getSavedVideos(){
+return safeParse(localStorage.getItem(VIDEO_KEY),[]);
+}
+
+function saveVideos(videos){
+localStorage.setItem(VIDEO_KEY,JSON.stringify(videos));
+}
+
+function saveDraft(){
+if(!currentDraft)return;
+
+const title=getElement("draftTitle").value.trim();
+const script=getElement("draftScript").value;
+
+if(!title||!script.trim()){
+alert("اكتب عنوان الفيديو والسيناريو.");
+return;
+}
+
+try{
+const oldScenes=currentDraft.scenes||[];
+const newScenes=parseScenes(script);
+
+currentDraft.scenes=newScenes.map((scene,index)=>{
+const old=oldScenes[index];
+
+if(old&&old.text===scene.text){
+return {...scene,imageKey:old.imageKey||"",imageError:old.imageError||""};
+}
+
+return scene;
+});
+
+currentDraft.title=title;
+currentDraft.script=script;
+
+const videos=getSavedVideos();
+const index=videos.findIndex(v=>v.id===currentDraft.id);
+
+if(index>=0){
+videos[index]=currentDraft;
+}else{
+videos.unshift(currentDraft);
+}
+
+saveVideos(videos);
+
+showMessage("draftStatus","✓ تم حفظ الفيديو والمشاهد بنجاح");
+
+currentDraft=null;
+getElement("draftResult").hidden=true;
+getElement("videoTopic").value="";
+
+showVideos();
+
+}catch(error){
+console.error(error);
+showMessage("draftStatus","تعذر الحفظ: "+error.message);
+}
+}
+
+function cancelDraft(){
+currentDraft=null;
+getElement("draftResult").hidden=true;
+getElement("scenesResult").hidden=true;
+getElement("scenesList").replaceChildren();
+showMessage("draftStatus","تم إلغاء المسودة.");
+}
+
+// قائمة الفيديوهات
+
+function showVideos(){
+const list=getElement("videoList");
+const videos=getSavedVideos();
+
+list.replaceChildren();
+
+if(!videos.length){
+const empty=document.createElement("p");
+empty.className="muted";
+empty.textContent="لا توجد فيديوهات محفوظة حتى الآن.";
+list.appendChild(empty);
+return;
+}
+
+videos.forEach(video=>{
+const card=document.createElement("div");
+card.className="video-card";
+
+const heading=document.createElement("h3");
+heading.textContent=video.title||"بدون عنوان";
+
+const info=document.createElement("p");
+info.className="muted";
+info.textContent=(video.style||"")+" • "+(video.duration||"")+" ثانية";
+
+const tag=document.createElement("span");
+tag.className="tag";
+tag.textContent=video.state||"مسودة";
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const preview=document.createElement("button");
+preview.className="secondary";
+preview.textContent="عرض السيناريو والمشاهد";
+preview.onclick=()=>showScript(video.id);
+
+const edit=document.createElement("button");
+edit.className="success";
+edit.textContent="تعديل";
+edit.onclick=()=>editVideo(video.id);
+
+const remove=document.createElement("button");
+remove.className="delete";
+remove.textContent="حذف";
+remove.onclick=()=>deleteVideo(video.id);
+
+actions.append(preview,edit,remove);
+card.append(heading,info,tag,actions);
+list.appendChild(card);
+});
+}
+
+async function showScript(id){
+const video=getSavedVideos().find(v=>v.id===id);
+if(!video)return;
+
+const old=getElement("scriptViewer");
+if(old)old.remove();
+
+const box=document.createElement("div");
+box.id="scriptViewer";
+box.className="video-card";
+
+const heading=document.createElement("h3");
+heading.textContent=video.title||"بدون عنوان";
+
+const scriptHeading=document.createElement("h4");
+scriptHeading.textContent="📝 السيناريو";
+
+const script=document.createElement("pre");
+script.textContent=video.script||"";
+
+const scenesHeading=document.createElement("h4");
+scenesHeading.textContent="🎞️ مشاهد الفيديو";
+
+const scenesContainer=document.createElement("div");
+
+const scenes=video.scenes?.length?video.scenes:parseScenes(video.script||"");
+
+const close=document.createElement("button");
+close.className="secondary";
+close.textContent="إغلاق";
+close.onclick=()=>box.remove();
+
+box.append(heading,scriptHeading,script,scenesHeading,scenesContainer,close);
+getElement("videoList").prepend(box);
+
+await renderSceneCards(scenesContainer,scenes);
+}
+
+async function editVideo(id){
+const video=getSavedVideos().find(v=>v.id===id);
+if(!video)return;
+
+currentDraft={...video};
+
+getElement("videoTopic").value=video.topic||"";
+getElement("videoStyle").value=video.style||"قصة مشوقة";
+getElement("videoDuration").value=String(video.duration||120);
+getElement("draftTitle").value=video.title||"";
+getElement("draftScript").value=video.script||"";
+
+const scenes=video.scenes?.length?video.scenes:parseScenes(video.script||"");
+
+currentDraft.scenes=scenes;
+
+await renderSceneCards(getElement("scenesList"),scenes);
+
+getElement("scenesResult").hidden=!scenes.length;
+getElement("draftResult").hidden=false;
+
+showMessage("draftStatus","أنت تعدل مسودة محفوظة.");
+
+window.scrollTo({
+top:getElement("draftResult").getBoundingClientRect().top+window.scrollY-100,
+behavior:"smooth"
+});
+}
+
+function deleteVideo(id){
+if(!confirm("هل تريد حذف هذه المسودة؟"))return;
+
+try{
+const videos=getSavedVideos().filter(v=>v.id!==id);
+saveVideos(videos);
+showVideos();
+}catch(error){
+alert("تعذر حذف المسودة.");
+}
+}
+
+// صور الشخصية
+
 async function loadImage(key,previewId){
- const db=await openCharacterDB();
+const db=await openCharacterDB();
 
- return new Promise((resolve,reject)=>{
-  const transaction=db.transaction("images","readonly");
-  const request=transaction.objectStore("images").get(key);
+return new Promise((resolve,reject)=>{
+const transaction=db.transaction("images","readonly");
+const request=transaction.objectStore("images").get(key);
 
-  request.onsuccess=()=>{
-   const file=request.result;
+request.onsuccess=()=>{
+const file=request.result;
 
-   if(file){
-    const preview=getElement(previewId);
+if(file){
+const preview=getElement(previewId);
 
-    if(preview.dataset.url){
-     URL.revokeObjectURL(preview.dataset.url);
-    }
+if(preview.dataset.url){
+URL.revokeObjectURL(preview.dataset.url);
+}
 
-    const url=URL.createObjectURL(file);
-    preview.src=url;
-    preview.dataset.url=url;
-    preview.style.display="block";
-   }
-  };
+const url=URL.createObjectURL(file);
+preview.src=url;
+preview.dataset.url=url;
+preview.style.display="block";
+}
+};
 
-  request.onerror=()=>{
-   const error=request.error;
-   db.close();
-   reject(error);
-  };
+request.onerror=()=>reject(request.error);
 
-  transaction.oncomplete=()=>{
-   db.close();
-   resolve();
-  };
+transaction.oncomplete=()=>{
+db.close();
+resolve();
+};
 
-  transaction.onerror=()=>{
-   db.close();
-   reject(transaction.error);
-  };
- });
+transaction.onerror=()=>{
+db.close();
+reject(transaction.error);
+};
+});
+}
+
+function setPreview(file,id){
+const preview=getElement(id);
+
+if(preview.dataset.url){
+URL.revokeObjectURL(preview.dataset.url);
+}
+
+const url=URL.createObjectURL(file);
+preview.src=url;
+preview.dataset.url=url;
+preview.style.display="block";
 }
 
 const imageFields=[
- {input:"characterImage",key:"character",preview:"characterPreview"},
- {input:"headImage",key:"head",preview:"headPreview"},
- {input:"rightHandImage",key:"rightHand",preview:"rightHandPreview"},
- {input:"leftHandImage",key:"leftHand",preview:"leftHandPreview"}
+{input:"characterImage",key:"character",preview:"characterPreview"},
+{input:"headImage",key:"head",preview:"headPreview"},
+{input:"rightHandImage",key:"rightHand",preview:"rightHandPreview"},
+{input:"leftHandImage",key:"leftHand",preview:"leftHandPreview"}
 ];
 
-function setPreview(file,previewId){
- const preview=getElement(previewId);
+imageFields.forEach(item=>{
+getElement(item.input).addEventListener("change",async function(){
+const file=this.files[0];
+if(!file)return;
 
- if(preview.dataset.url){
-  URL.revokeObjectURL(preview.dataset.url);
- }
-
- const url=URL.createObjectURL(file);
- preview.src=url;
- preview.dataset.url=url;
- preview.style.display="block";
+if(!file.type.startsWith("image/")){
+alert("اختر صورة صحيحة.");
+this.value="";
+return;
 }
 
-imageFields.forEach(item=>{
- getElement(item.input).addEventListener("change",async function(){
-  const file=this.files[0];
+try{
+await saveImage(item.key,file);
+setPreview(file,item.preview);
 
-  if(!file)return;
+if(item.key==="character"){
+getElement("transparentPreview").style.display="none";
+showMessage("bgStatus","تم رفع صورة جديدة. يمكنك إزالة الخلفية.");
+}
 
-  if(!file.type.startsWith("image/")){
-   alert("من فضلك اختر صورة صحيحة.");
-   this.value="";
-   return;
-  }
-
-  try{
-   await saveImage(item.key,file);
-   setPreview(file,item.preview);
-
-   if(item.key==="character"){
-    getElement("transparentPreview").style.display="none";
-    showMessage("bgStatus","تم رفع صورة جديدة. يمكنك إزالة الخلفية.");
-   }
-
-   showMessage("imageStatus","✓ تم حفظ الصورة بنجاح");
-
-  }catch(error){
-   console.error(error);
-   showMessage("imageStatus","تعذر حفظ الصورة: "+error.message);
-  }
- });
+showMessage("imageStatus","✓ تم حفظ الصورة بنجاح");
+}catch(error){
+showMessage("imageStatus","تعذر حفظ الصورة: "+error.message);
+}
+});
 });
 
 async function showSavedImages(){
- try{
-  for(const item of imageFields){
-   await loadImage(item.key,item.preview);
-  }
-
-  await loadImage("character-processed","transparentPreview");
-
-  if(getElement("transparentPreview").style.display==="block"){
-   showMessage("bgStatus","✓ تم استعادة صورة الشخصية المعالجة");
-  }
-
- }catch(error){
-  console.error("تعذر تحميل الصور",error);
-  showMessage("imageStatus","تعذر استعادة الصور المحفوظة.");
- }
+try{
+for(const item of imageFields){
+await loadImage(item.key,item.preview);
 }
 
+await loadImage("character-processed","transparentPreview");
+
+}catch(error){
+console.error(error);
+showMessage("imageStatus","تعذر استعادة الصور المحفوظة.");
+}
+}
+
+// إزالة الخلفية البيضاء
+
 async function removeWhiteBackground(){
- const status=getElement("bgStatus");
- const button=getElement("removeBgBtn");
- let bitmap=null;
+const status=getElement("bgStatus");
+const button=getElement("removeBgBtn");
+let bitmap=null;
 
- try{
-  button.disabled=true;
-  status.textContent="جارٍ إزالة الخلفية...";
+try{
+button.disabled=true;
+status.textContent="جارٍ إزالة الخلفية...";
 
-  const db=await openCharacterDB();
+const db=await openCharacterDB();
 
-  const original=await new Promise((resolve,reject)=>{
-   const transaction=db.transaction("images","readonly");
-   const request=transaction.objectStore("images").get("character");
+const original=await new Promise((resolve,reject)=>{
+const transaction=db.transaction("images","readonly");
+const request=transaction.objectStore("images").get("character");
 
-   request.onsuccess=()=>resolve(request.result);
-   request.onerror=()=>reject(request.error);
-   transaction.oncomplete=()=>db.close();
-  });
+request.onsuccess=()=>resolve(request.result);
+request.onerror=()=>reject(request.error);
 
-  if(!original){
-   status.textContent="ارفع صورة الشخصية أولاً.";
-   return;
-  }
+transaction.oncomplete=()=>db.close();
+transaction.onerror=()=>db.close();
+});
 
-  bitmap=await createImageBitmap(original);
+if(!original){
+status.textContent="ارفع صورة الشخصية أولاً.";
+return;
+}
 
-  const scale=Math.min(
-   1,
-   1200/Math.max(bitmap.width,bitmap.height)
-  );
+bitmap=await createImageBitmap(original);
 
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.round(bitmap.width*scale);
-  canvas.height=Math.round(bitmap.height*scale);
+const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
 
-  const ctx=canvas.getContext("2d",{
-   willReadFrequently:true
-  });
+const canvas=document.createElement("canvas");
+canvas.width=Math.round(bitmap.width*scale);
+canvas.height=Math.round(bitmap.height*scale);
 
-  if(!ctx){
-   throw new Error("المتصفح لا يدعم معالجة الصور.");
-  }
+const ctx=canvas.getContext("2d",{willReadFrequently:true});
 
-  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-  bitmap.close();
-  bitmap=null;
+if(!ctx)throw new Error("المتصفح لا يدعم معالجة الصور.");
 
-  const image=ctx.getImageData(
-   0,0,canvas.width,canvas.height
-  );
+ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+bitmap.close();
+bitmap=null;
 
-  const pixels=image.data;
-  const width=canvas.width;
-  const height=canvas.height;
-  const total=width*height;
+const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+const pixels=image.data;
+const width=canvas.width;
+const height=canvas.height;
+const total=width*height;
 
-  function isWhite(index){
-   const i=index*4;
-   const r=pixels[i];
-   const g=pixels[i+1];
-   const b=pixels[i+2];
+function isWhite(index){
+const i=index*4;
+const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
 
-   return r>=235&&g>=235&&b>=235&&
-    Math.max(r,g,b)-Math.min(r,g,b)<30;
-  }
+return r>=235&&g>=235&&b>=235&&Math.max(r,g,b)-Math.min(r,g,b)<30;
+}
 
-  const visited=new Uint8Array(total);
-  const queue=new Int32Array(total);
+const visited=new Uint8Array(total);
+const queue=new Int32Array(total);
+let start=0,end=0;
 
-  let start=0;
-  let end=0;
+function add(index){
+if(index<0||index>=total||visited[index]||!isWhite(index))return;
+visited[index]=1;
+queue[end++]=index;
+}
 
-  function add(index){
-   if(index<0||index>=total||visited[index]||!isWhite(index)){
-    return;
-   }
+for(let x=0;x<width;x++){
+add(x);
+add((height-1)*width+x);
+}
 
-   visited[index]=1;
-   queue[end++]=index;
-  }
+for(let y=0;y<height;y++){
+add(y*width);
+add(y*width+width-1);
+}
 
-  for(let x=0;x<width;x++){
-   add(x);
-   add((height-1)*width+x);
-  }
+while(start<end){
+const index=queue[start++];
+const x=index%width;
+const y=Math.floor(index/width);
 
-  for(let y=0;y<height;y++){
-   add(y*width);
-   add(y*width+width-1);
-  }
+if(x>0)add(index-1);
+if(x<width-1)add(index+1);
+if(y>0)add(index-width);
+if(y<height-1)add(index+width);
+}
 
-  while(start<end){
-   const index=queue[start++];
-   const x=index%width;
-   const y=Math.floor(index/width);
+for(let i=0;i<total;i++){
+if(visited[i])pixels[i*4+3]=0;
+}
 
-   if(x>0)add(index-1);
-   if(x<width-1)add(index+1);
-   if(y>0)add(index-width);
-   if(y<height-1)add(index+width);
-  }
+ctx.putImageData(image,0,0);
 
-  for(let i=0;i<total;i++){
-   if(visited[i]){
-    pixels[i*4+3]=0;
-   }
-  }
+const result=await new Promise((resolve,reject)=>{
+canvas.toBlob(blob=>{
+if(blob)resolve(blob);
+else reject(new Error("تعذر تجهيز الصورة."));
+},"image/png");
+});
 
-  ctx.putImageData(image,0,0);
+await saveImage("character-processed",result);
+setPreview(result,"transparentPreview");
 
-  const result=await new Promise((resolve,reject)=>{
-   canvas.toBlob(blob=>{
-    if(blob){
-     resolve(blob);
-    }else{
-     reject(new Error("تعذر تجهيز الصورة."));
-    }
-   },"image/png");
-  });
+status.textContent="✓ تمت إزالة الخلفية وحفظ الصورة بنجاح.";
 
-  await saveImage("character-processed",result);
-  setPreview(result,"transparentPreview");
+}catch(error){
+console.error(error);
+status.textContent="حدث خطأ أثناء معالجة الصورة: "+error.message;
 
-  status.textContent="✓ تمت إزالة الخلفية وحفظ الصورة بنجاح.";
-
- }catch(error){
-  console.error(error);
-  status.textContent="حدث خطأ أثناء معالجة الصورة: "+error.message;
-
- }finally{
-  if(bitmap)bitmap.close();
-  button.disabled=false;
- }
+}finally{
+if(bitmap)bitmap.close();
+button.disabled=false;
+}
 }
 
 // تشغيل الموقع
+
 loadRules();
 showVideos();
 showSavedImages();
+testConnection();
 
 </script>
 </body>
