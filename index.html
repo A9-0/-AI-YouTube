@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI YouTube</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0b1020;color:white;
+ font-family:Arial,sans-serif;padding:20px;
+}
+header{
+ text-align:center;padding:25px 10px;
+}
+.logo{font-size:42px;color:#ff3030}
+h1{margin:10px 0;font-size:30px}
+header p{color:#9ca3af}
+.container{max-width:850px;margin:auto}
+.card{
+ background:#151e32;border:1px solid #29364f;
+ border-radius:16px;padding:18px;margin-bottom:15px;
+}
+.card h2{font-size:19px;margin-top:0}
+.status{color:#34d399}
+.item{
+ display:flex;align-items:center;gap:12px;
+ padding:12px 0;border-bottom:1px solid #29364f;
+}
+.item:last-child{border:0}
+button{
+ background:#e52b35;color:white;border:0;
+ border-radius:10px;padding:13px 20px;
+ font-size:16px;cursor:pointer;width:100%;
+}
+input,textarea{
+ width:100%;background:#0b1020;color:white;
+ border:1px solid #34425c;border-radius:9px;
+ padding:12px;margin:8px 0 15px;
+}
+textarea{min-height:100px}
+label{color:#cbd5e1}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">▶</div>
+<h1>AI YouTube</h1>
+<p>مدير قناتك الذكي</p>
+</header>
+
+<main class="container">
+<div class="card">
+<h2>مرحباً بك في مركز الإدارة</h2>
+<p class="status">● المشروع جاهز للإعداد</p>
+<p>من هنا ستدير صناعة القصص والفيديوهات والنشر.</p>
+</div>
+
+<div class="card">
+<h2>🤖 مهام الذكاء الاصطناعي</h2>
+<div class="item">🧠 التفكير واختيار القصص</div>
+<div class="item">📝 كتابة السيناريو</div>
+<div class="item">🎬 صناعة الفيديوهات</div>
+<div class="item">🖼️ تصميم الصور المصغرة</div>
+<div class="item">📅 اختيار مواعيد النشر</div>
+<div class="item">📊 تحليل أداء القناة</div>
+</div>
+
+<div class="card">
+<h2>📜 قوانين القناة</h2>
+<label>أنواع المحتوى المسموح</label>
+<textarea placeholder="اكتب أنواع القصص المسموحة"></textarea>
+<label>المحتوى الممنوع</label>
+<textarea placeholder="اكتب الموضوعات الممنوعة"></textarea>
+<label>قواعد إضافية</label>
+<textarea placeholder="اكتب أي قواعد أخرى"></textarea>
+<button onclick="alert('سيتم تفعيل حفظ القوانين في المرحلة القادمة')">
+حفظ القوانين
+</button>
+</div>
+
+<div class="card">
+<h2>🎥 إعدادات الفيديو</h2>
+<p>المدة: من 90 إلى 150 ثانية</p>
+<p>اللغة: العربية</p>
+<p>نوع الرسوم: 2D</p>
+<p>النشر: حسب نشاط القناة</p>
+<p>مراجعة الفيديو: قبل النشر</p>
+</div>
+
+<div class="card">
+<h2>📤 ربط قناة يوتيوب</h2>
+<p>لم يتم ربط القناة بعد.</p>
+<button onclick="alert('سيتم إعداد الربط الآمن في مرحلة لاحقة')">
+إعداد الربط
+</button>
+</div>
+</main>
+</body>
+</html>
