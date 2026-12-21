@@ -5,45 +5,93 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI YouTube</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
- margin:0;background:#0b1020;color:white;
- font-family:Arial,sans-serif;padding:20px;
+ margin:0;
+ background:#0b1020;
+ color:white;
+ font-family:Arial,sans-serif;
+ padding:20px;
 }
+
 header{
- text-align:center;padding:25px 10px;
+ text-align:center;
+ padding:25px 10px;
 }
+
 .logo{font-size:42px;color:#ff3030}
 h1{margin:10px 0;font-size:30px}
 header p{color:#9ca3af}
+
 .container{max-width:850px;margin:auto}
+
 .card{
- background:#151e32;border:1px solid #29364f;
- border-radius:16px;padding:18px;margin-bottom:15px;
+ background:#151e32;
+ border:1px solid #29364f;
+ border-radius:16px;
+ padding:18px;
+ margin-bottom:15px;
 }
+
 .card h2{font-size:19px;margin-top:0}
 .status{color:#34d399}
+
 .item{
- display:flex;align-items:center;gap:12px;
- padding:12px 0;border-bottom:1px solid #29364f;
+ display:flex;
+ align-items:center;
+ gap:12px;
+ padding:12px 0;
+ border-bottom:1px solid #29364f;
 }
+
 .item:last-child{border:0}
+
 button{
- background:#e52b35;color:white;border:0;
- border-radius:10px;padding:13px 20px;
- font-size:16px;cursor:pointer;width:100%;
+ background:#e52b35;
+ color:white;
+ border:0;
+ border-radius:10px;
+ padding:13px 20px;
+ font-size:16px;
+ cursor:pointer;
+ width:100%;
 }
+
 input,textarea{
- width:100%;background:#0b1020;color:white;
- border:1px solid #34425c;border-radius:9px;
- padding:12px;margin:8px 0 15px;
+ width:100%;
+ background:#0b1020;
+ color:white;
+ border:1px solid #34425c;
+ border-radius:9px;
+ padding:12px;
+ margin:8px 0 15px;
 }
+
 textarea{min-height:100px}
 label{color:#cbd5e1}
+
+.preview{
+ display:none;
+ width:150px;
+ max-height:180px;
+ object-fit:contain;
+ margin:10px auto;
+ border-radius:12px;
+}
+
+.message{
+ color:#34d399;
+ font-size:13px;
+ margin-top:10px;
+}
 </style>
 </head>
+
 <body>
+
 <header>
 <div class="logo">▶</div>
 <h1>AI YouTube</h1>
@@ -51,6 +99,7 @@ label{color:#cbd5e1}
 </header>
 
 <main class="container">
+
 <div class="card">
 <h2>مرحباً بك في مركز الإدارة</h2>
 <p class="status">● المشروع جاهز للإعداد</p>
@@ -69,30 +118,27 @@ label{color:#cbd5e1}
 
 <div class="card">
 <h2>📜 قوانين القناة</h2>
+
 <label>أنواع المحتوى المسموح</label>
 <textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
+
 <label>المحتوى الممنوع</label>
 <textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة"></textarea>
+
 <label>قواعد إضافية</label>
 <textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
-<label>المحتوى الممنوع</label>
-<textarea placeholder="اكتب الموضوعات الممنوعة"></textarea>
-<label>قواعد إضافية</label>
-<textarea placeholder="اكتب أي قواعد أخرى"></textarea>
+
 <button onclick="saveRules()">حفظ القوانين</button>
-حفظ القوانين
-</button>
+<p id="rulesStatus" class="message">الحفظ التلقائي مفعل</p>
 </div>
 
- <div class="card">
+<div class="card">
 <h2>🎭 شخصيتي 2D</h2>
 <p>ارفع صورة شخصيتك الأساسية.</p>
 
 <label>الصورة الأساسية</label>
 <input type="file" id="characterImage" accept="image/*">
-
-<img id="characterPreview"
-style="display:none;width:180px;margin:15px auto;border-radius:12px;">
+<img id="characterPreview" class="preview">
 
 <hr>
 
@@ -100,14 +146,20 @@ style="display:none;width:180px;margin:15px auto;border-radius:12px;">
 
 <label>صورة الرأس</label>
 <input type="file" id="headImage" accept="image/*">
+<img id="headPreview" class="preview">
 
 <label>صورة اليد اليمنى</label>
 <input type="file" id="rightHandImage" accept="image/*">
+<img id="rightHandPreview" class="preview">
 
 <label>صورة اليد اليسرى</label>
 <input type="file" id="leftHandImage" accept="image/*">
+<img id="leftHandPreview" class="preview">
 
-<p>سنستخدم هذه الأجزاء لاحقًا لتجهيز حركة الشخصية.</p>
+<p>سيتم حفظ الصور في جهازك لتجهيزها للتحريك لاحقاً.</p>
+<p id="imageStatus" class="message"></p>
+</div>
+
 <div class="card">
 <h2>🎥 إعدادات الفيديو</h2>
 <p>المدة: من 90 إلى 150 ثانية</p>
@@ -124,76 +176,222 @@ style="display:none;width:180px;margin:15px auto;border-radius:12px;">
 إعداد الربط
 </button>
 </div>
-</main>
- <script>
-function saveRules() {
-  const rules = {
-    allowed: document.getElementById("allowed").value,
-    forbidden: document.getElementById("forbidden").value,
-    extra: document.getElementById("extra").value
-  };
 
-  localStorage.setItem("aiYoutubeRules", JSON.stringify(rules));
-  alert("تم حفظ قوانين القناة بنجاح!");
+</main>
+
+<script>
+
+// ========================
+// حفظ قوانين القناة
+// ========================
+
+const ruleFields = ["allowed","forbidden","extra"];
+
+function saveRules(){
+ try{
+  const rules = {};
+
+  ruleFields.forEach(id=>{
+   rules[id] = document.getElementById(id).value;
+  });
+
+  localStorage.setItem(
+   "aiYoutubeRules",
+   JSON.stringify(rules)
+  );
+
+  document.getElementById("rulesStatus").textContent =
+   "✓ تم حفظ القوانين بنجاح";
+
+ }catch(error){
+  document.getElementById("rulesStatus").textContent =
+   "تعذر الحفظ في المتصفح";
+ }
 }
 
-function loadRules() {
+function loadRules(){
+ try{
   const saved = localStorage.getItem("aiYoutubeRules");
-  if (!saved) return;
+  if(!saved) return;
 
   const rules = JSON.parse(saved);
 
-  document.getElementById("allowed").value = rules.allowed || "";
-  document.getElementById("forbidden").value = rules.forbidden || "";
-  document.getElementById("extra").value = rules.extra || "";
+  ruleFields.forEach(id=>{
+   document.getElementById(id).value = rules[id] || "";
+  });
+ }catch(error){
+  console.error("تعذر تحميل القوانين",error);
+ }
 }
+
+// حفظ تلقائي عند الكتابة
+ruleFields.forEach(id=>{
+ document.getElementById(id).addEventListener("input",()=>{
+  saveRules();
+ });
+});
 
 loadRules();
 
-const characterInput = document.getElementById("characterImage");
-const characterPreview = document.getElementById("characterPreview");
 
-function openCharacterDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("AIYouTubeDB", 1);
+// ========================
+// قاعدة بيانات الصور
+// ========================
 
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("images");
-    };
+function openCharacterDB(){
+ return new Promise((resolve,reject)=>{
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  const request = indexedDB.open("AIYouTubeDB",1);
+
+  request.onupgradeneeded = ()=>{
+   const db = request.result;
+
+   if(!db.objectStoreNames.contains("images")){
+    db.createObjectStore("images");
+   }
+  };
+
+  request.onsuccess = ()=>{
+   resolve(request.result);
+  };
+
+  request.onerror = ()=>{
+   reject(request.error);
+  };
+
+ });
 }
 
-async function showSavedCharacter() {
-  const db = await openCharacterDB();
+
+// حفظ صورة
+async function saveImage(key,file){
+
+ const db = await openCharacterDB();
+
+ return new Promise((resolve,reject)=>{
+
+  const transaction = db.transaction("images","readwrite");
+
+  transaction.objectStore("images").put(file,key);
+
+  transaction.oncomplete = ()=>resolve();
+  transaction.onerror = ()=>reject(transaction.error);
+
+ });
+}
+
+
+// تحميل صورة
+async function loadImage(key,previewId){
+
+ const db = await openCharacterDB();
+
+ return new Promise((resolve,reject)=>{
 
   const request = db.transaction("images")
-    .objectStore("images").get("character");
+   .objectStore("images").get(key);
 
-  request.onsuccess = () => {
-    if (request.result) {
-      characterPreview.src = URL.createObjectURL(request.result);
-      characterPreview.style.display = "block";
+  request.onsuccess = ()=>{
+
+   if(request.result){
+
+    const preview = document.getElementById(previewId);
+
+    if(preview.dataset.url){
+     URL.revokeObjectURL(preview.dataset.url);
     }
+
+    const url = URL.createObjectURL(request.result);
+
+    preview.src = url;
+    preview.dataset.url = url;
+    preview.style.display = "block";
+   }
+
+   resolve();
   };
+
+  request.onerror = ()=>reject(request.error);
+
+ });
 }
 
-characterInput.addEventListener("change", async function() {
+
+// ========================
+// إعداد صور الشخصية
+// ========================
+
+const imageFields = [
+ {input:"characterImage",key:"character",preview:"characterPreview"},
+ {input:"headImage",key:"head",preview:"headPreview"},
+ {input:"rightHandImage",key:"rightHand",preview:"rightHandPreview"},
+ {input:"leftHandImage",key:"leftHand",preview:"leftHandPreview"}
+];
+
+imageFields.forEach(item=>{
+
+ const input = document.getElementById(item.input);
+
+ input.addEventListener("change",async function(){
+
   const file = this.files[0];
-  if (!file) return;
 
-  const db = await openCharacterDB();
+  if(!file) return;
 
-  db.transaction("images", "readwrite")
-    .objectStore("images").put(file, "character");
+  if(!file.type.startsWith("image/")){
+   alert("من فضلك اختر صورة صحيحة");
+   return;
+  }
 
-  characterPreview.src = URL.createObjectURL(file);
-  characterPreview.style.display = "block";
+  try{
+
+   await saveImage(item.key,file);
+
+   const preview = document.getElementById(item.preview);
+
+   if(preview.dataset.url){
+    URL.revokeObjectURL(preview.dataset.url);
+   }
+
+   const url = URL.createObjectURL(file);
+
+   preview.src = url;
+   preview.dataset.url = url;
+   preview.style.display = "block";
+
+   document.getElementById("imageStatus").textContent =
+    "✓ تم حفظ الصورة بنجاح";
+
+  }catch(error){
+
+   document.getElementById("imageStatus").textContent =
+    "تعذر حفظ الصورة";
+
+  }
+
+ });
+
 });
 
-showSavedCharacter();
+
+// استعادة الصور المحفوظة
+async function showSavedImages(){
+
+ try{
+
+  for(const item of imageFields){
+   await loadImage(item.key,item.preview);
+  }
+
+ }catch(error){
+  console.error("تعذر تحميل الصور",error);
+ }
+
+}
+
+showSavedImages();
+
 </script>
+
 </body>
 </html>
