@@ -70,12 +70,16 @@ label{color:#cbd5e1}
 <div class="card">
 <h2>📜 قوانين القناة</h2>
 <label>أنواع المحتوى المسموح</label>
-<textarea placeholder="اكتب أنواع القصص المسموحة"></textarea>
+<textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
+<label>المحتوى الممنوع</label>
+<textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة"></textarea>
+<label>قواعد إضافية</label>
+<textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
 <label>المحتوى الممنوع</label>
 <textarea placeholder="اكتب الموضوعات الممنوعة"></textarea>
 <label>قواعد إضافية</label>
 <textarea placeholder="اكتب أي قواعد أخرى"></textarea>
-<button onclick="alert('سيتم تفعيل حفظ القوانين في المرحلة القادمة')">
+<button onclick="saveRules()">حفظ القوانين</button>
 حفظ القوانين
 </button>
 </div>
@@ -97,5 +101,30 @@ label{color:#cbd5e1}
 </button>
 </div>
 </main>
+ <script>
+function saveRules() {
+  const rules = {
+    allowed: document.getElementById("allowed").value,
+    forbidden: document.getElementById("forbidden").value,
+    extra: document.getElementById("extra").value
+  };
+
+  localStorage.setItem("aiYoutubeRules", JSON.stringify(rules));
+  alert("تم حفظ قوانين القناة بنجاح!");
+}
+
+function loadRules() {
+  const saved = localStorage.getItem("aiYoutubeRules");
+  if (!saved) return;
+
+  const rules = JSON.parse(saved);
+
+  document.getElementById("allowed").value = rules.allowed || "";
+  document.getElementById("forbidden").value = rules.forbidden || "";
+  document.getElementById("extra").value = rules.extra || "";
+}
+
+loadRules();
+</script>
 </body>
 </html>
