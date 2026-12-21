@@ -211,16 +211,85 @@ loadRules();
 
 let currentDraft = null;
 
-function createDraft(){
+
+async function createDraft(){
  const topic = document.getElementById("videoTopic").value.trim();
  const style = document.getElementById("videoStyle").value;
  const duration = document.getElementById("videoDuration").value;
  const status = document.getElementById("draftStatus");
+ const button = document.getElementById("createDraftBtn");
 
  if(!topic){
   status.textContent = "اكتب موضوع الفيديو أولاً.";
   return;
  }
+
+ const rules = JSON.parse(localStorage.getItem("aiYoutubeRules") || "{}");
+ const forbidden = (rules.forbidden || "").trim();
+
+ if(forbidden && topic.toLowerCase().includes(forbidden.toLowerCase())){
+  status.textContent = "الموضوع قد يتعارض مع قوانين القناة.";
+  return;
+ }
+
+ button.disabled = true;
+ button.textContent = "🤖 الذكاء الاصطناعي يكتب الآن...";
+ status.textContent = "جارٍ الاتصال بالذكاء الاصطناعي...";
+
+ try {
+  const response = await fetch(
+   "https://ai-youtube.mohamedail656t.workers.dev/",
+   {
+    method: "POST",
+    headers: {
+     "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+     topic: topic,
+     style: style,
+     duration: Number(duration)
+    })
+   }
+  );
+
+  const data = await response.json();
+
+  if(!response.ok || !data.success){
+   throw new Error(data.details || data.error || "فشل إنشاء السيناريو");
+  }
+
+  const script = typeof data.script === "string"
+   ? data.script
+   : JSON.stringify(data.script, null, 2);
+
+  const title = topic.length > 65
+   ? topic.slice(0,65) + "..."
+   : topic;
+
+  currentDraft = {
+   id: Date.now(),
+   title: title,
+   topic: topic,
+   style: style,
+   duration: duration,
+   script: script,
+   state: "مسودة بالذكاء الاصطناعي"
+  };
+
+  document.getElementById("draftTitle").value = title;
+  document.getElementById("draftScript").value = script;
+  document.getElementById("draftResult").hidden = false;
+
+  status.textContent = "✓ تم إنشاء السيناريو بواسطة الذكاء الاصطناعي!";
+
+ } catch(error) {
+  console.error(error);
+  status.textContent = "تعذر إنشاء السيناريو: " + error.message;
+ } finally {
+  button.disabled = false;
+  button.textContent = "إنشاء مسودة سيناريو";
+ }
+}
 
  const rules = JSON.parse(localStorage.getItem("aiYoutubeRules") || "{}");
  const forbidden = (rules.forbidden || "").trim();
