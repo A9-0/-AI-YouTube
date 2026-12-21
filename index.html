@@ -224,7 +224,6 @@ async function createDraft(){
   return;
  }
 
- const rules = JSON.parse(localStorage.getItem("aiYoutubeRules") || "{}");
  const forbidden = (rules.forbidden || "").trim();
 
  if(forbidden && topic.toLowerCase().includes(forbidden.toLowerCase())){
