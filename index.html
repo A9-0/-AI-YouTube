@@ -1,146 +1,46 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI YouTube</title>
-
 <style>
 *{box-sizing:border-box}
-
-body{
- margin:0;
- background:#0b1020;
- color:white;
- font-family:Arial,sans-serif;
- padding:16px;
-}
-
+body{margin:0;background:#0b1020;color:white;font-family:Arial,sans-serif;padding:16px}
 header{text-align:center;padding:25px 10px}
 .logo{font-size:42px;color:#ff3030}
 h1{margin:10px 0;font-size:30px}
 header p{color:#9ca3af}
-
 .container{max-width:850px;margin:auto}
-
-.card{
- background:#151e32;
- border:1px solid #29364f;
- border-radius:16px;
- padding:18px;
- margin-bottom:15px;
-}
-
+.card{background:#151e32;border:1px solid #29364f;border-radius:16px;padding:18px;margin-bottom:15px}
 .card h2{font-size:19px;margin-top:0}
 .status{color:#34d399}
-
-.item{
- display:flex;
- align-items:center;
- gap:12px;
- padding:12px 0;
- border-bottom:1px solid #29364f;
-}
-
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #29364f}
 .item:last-child{border:0}
-
-button{
- background:#e52b35;
- color:white;
- border:0;
- border-radius:10px;
- padding:13px 20px;
- font-size:16px;
- cursor:pointer;
- width:100%;
- margin-top:6px;
-}
-
+button{background:#e52b35;color:white;border:0;border-radius:10px;padding:13px 20px;font-size:16px;cursor:pointer;width:100%;margin-top:6px}
 button:disabled{opacity:.5;cursor:not-allowed}
 button.secondary{background:#34425c}
 button.delete{background:#71333b}
 button.success{background:#087b59}
-
-input,textarea,select{
- width:100%;
- background:#0b1020;
- color:white;
- border:1px solid #34425c;
- border-radius:9px;
- padding:12px;
- margin:8px 0 15px;
-}
-
+input,textarea,select{width:100%;background:#0b1020;color:white;border:1px solid #34425c;border-radius:9px;padding:12px;margin:8px 0 15px}
 textarea{min-height:100px;resize:vertical}
 label{color:#cbd5e1;display:block}
-
-.preview{
- display:none;
- width:150px;
- max-height:180px;
- object-fit:contain;
- margin:10px auto;
- border-radius:12px;
-}
-
+.preview{display:none;width:150px;max-height:180px;object-fit:contain;margin:10px auto;border-radius:12px}
 .message{color:#34d399;font-size:13px;margin-top:10px}
 .muted{color:#9ca3af;font-size:13px;line-height:1.7}
-
-hr{
- border:0;
- border-top:1px solid #34425c;
- margin:20px 0;
-}
-
-.video-card{
- background:#0b1020;
- border:1px solid #34425c;
- border-radius:12px;
- padding:14px;
- margin-top:12px;
-}
-
+hr{border:0;border-top:1px solid #34425c;margin:20px 0}
+.video-card{background:#0b1020;border:1px solid #34425c;border-radius:12px;padding:14px;margin-top:12px}
 .video-card h3{margin-top:0}
-
-.video-card pre{
- white-space:pre-wrap;
- overflow-wrap:anywhere;
- font-family:Arial,sans-serif;
- line-height:1.8;
- color:#dbeafe;
-}
-
-.tag{
- display:inline-block;
- background:#26364f;
- border-radius:20px;
- padding:5px 10px;
- font-size:12px;
- color:#cbd5e1;
-}
-
-.small-btn{
- width:auto;
- padding:9px 14px;
- font-size:14px;
- margin-left:5px;
-}
-
-.actions{
- display:flex;
- gap:7px;
- flex-wrap:wrap;
- margin-top:12px;
-}
-
+.video-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,sans-serif;line-height:1.8;color:#dbeafe}
+.tag{display:inline-block;background:#26364f;border-radius:20px;padding:5px 10px;font-size:12px;color:#cbd5e1}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .actions button{flex:1;min-width:100px}
-
+.scene-card{background:#151e32;border:1px solid #34425c;border-radius:10px;padding:12px;margin:10px 0}
+.scene-card h4{margin:0 0 8px;color:#7dd3fc}
+.scene-card pre{margin:0}
 </style>
 </head>
-
 <body>
-
 <header>
  <div class="logo">▶</div>
  <h1>AI YouTube</h1>
@@ -149,22 +49,15 @@ hr{
 
 <main class="container">
 
-<!-- لوحة الإدارة -->
-
 <div class="card">
  <h2>مرحباً بك في مركز الإدارة</h2>
  <p class="status">● لوحة الإدارة تعمل</p>
  <p>من هنا ستدير تخطيط القصص والفيديوهات وتجهيز القناة.</p>
- <p class="muted">
- خدمات الذكاء الاصطناعي والنشر الحقيقي تحتاج إلى توصيل الخدمات الخاصة بها.
- </p>
+ <p class="muted">خدمات الذكاء الاصطناعي والنشر الحقيقي تحتاج إلى توصيل الخدمات الخاصة بها.</p>
 </div>
-
-<!-- مهام الذكاء الاصطناعي -->
 
 <div class="card">
  <h2>🤖 مهام الذكاء الاصطناعي</h2>
-
  <div class="item">🧠 التفكير واختيار القصص</div>
  <div class="item">📝 كتابة السيناريو</div>
  <div class="item">🎬 صناعة الفيديوهات</div>
@@ -172,24 +65,15 @@ hr{
  <div class="item">🎙️ التعليق الصوتي</div>
  <div class="item">📅 اختيار مواعيد النشر</div>
  <div class="item">📊 تحليل أداء القناة</div>
-
- <p class="muted" id="aiConnectionStatus">
- حالة الاتصال: لم يتم اختبار الاتصال بعد.
- </p>
+ <p class="muted" id="aiConnectionStatus">حالة الاتصال: لم يتم اختبار الاتصال بعد.</p>
 </div>
-
-<!-- إنشاء السيناريو -->
 
 <div class="card">
  <h2>🧠 مركز تخطيط الفيديوهات</h2>
-
- <p class="muted">
- اكتب موضوع الفيديو وسيقوم الذكاء الاصطناعي بإنشاء السيناريو.
- </p>
+ <p class="muted">اكتب موضوع الفيديو وسيقوم الذكاء الاصطناعي بإنشاء السيناريو.</p>
 
  <label>موضوع الفيديو</label>
- <textarea id="videoTopic"
- placeholder="مثلاً: كيف بدأت صناعة الغسالات؟"></textarea>
+ <textarea id="videoTopic" placeholder="مثلاً: كيف بدأت صناعة الغسالات؟"></textarea>
 
  <label>نوع الفيديو</label>
  <select id="videoStyle">
@@ -207,16 +91,11 @@ hr{
   <option value="150">150 ثانية</option>
  </select>
 
- <button id="createDraftBtn" onclick="createDraft()">
- إنشاء سيناريو بالذكاء الاصطناعي
- </button>
-
+ <button id="createDraftBtn" onclick="createDraft()">إنشاء سيناريو بالذكاء الاصطناعي</button>
  <p id="draftStatus" class="message"></p>
 
  <div id="draftResult" hidden>
-
   <hr>
-
   <h3>📝 مسودة الفيديو</h3>
 
   <label>العنوان</label>
@@ -225,76 +104,56 @@ hr{
   <label>السيناريو</label>
   <textarea id="draftScript" style="min-height:260px"></textarea>
 
-  <button onclick="saveDraft()" id="saveDraftBtn">
- حفظ في قائمة الفيديوهات
- </button>
+  <button class="success" onclick="convertToScenes()">🎬 تحويل السيناريو إلى مشاهد</button>
 
-  <button class="secondary" onclick="cancelDraft()">
- إلغاء
- </button>
+  <div id="scenesResult" hidden>
+   <hr>
+   <h3>🎞️ مشاهد الفيديو</h3>
+   <p class="muted">تم تقسيم النص إلى مقاطع حسب عناوين المشاهد. يمكنك مراجعتها قبل الحفظ.</p>
+   <div id="scenesList"></div>
+  </div>
 
+  <button onclick="saveDraft()" id="saveDraftBtn">حفظ في قائمة الفيديوهات</button>
+  <button class="secondary" onclick="cancelDraft()">إلغاء</button>
  </div>
 </div>
 
-<!-- قائمة الفيديوهات -->
-
 <div class="card">
  <h2>🎬 فيديوهاتي المخطط لها</h2>
-
- <p class="muted">
- يمكنك عرض السيناريوهات وتعديلها وحذفها.
- </p>
-
+ <p class="muted">يمكنك عرض السيناريوهات وتعديلها وحذفها.</p>
  <div id="videoList"></div>
 </div>
-
-<!-- قوانين القناة -->
 
 <div class="card">
  <h2>📜 قوانين القناة</h2>
 
  <label>أنواع المحتوى المسموح</label>
- <textarea id="allowed"
- placeholder="اكتب أنواع القصص المسموحة"></textarea>
+ <textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
 
  <label>المحتوى الممنوع</label>
- <textarea id="forbidden"
- placeholder="اكتب الموضوعات الممنوعة، وافصل بينها بفواصل أو أسطر"></textarea>
+ <textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة، وافصل بينها بفواصل أو أسطر"></textarea>
 
  <label>قواعد إضافية</label>
- <textarea id="extra"
- placeholder="اكتب أي قواعد أخرى"></textarea>
+ <textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
 
  <button onclick="saveRules()">حفظ القوانين</button>
-
- <p id="rulesStatus" class="message">
- الحفظ التلقائي مفعل
- </p>
+ <p id="rulesStatus" class="message">الحفظ التلقائي مفعل</p>
 </div>
-
-<!-- الشخصية -->
 
 <div class="card">
  <h2>🎭 شخصيتي 2D</h2>
-
  <p>ارفع صورة شخصيتك الأساسية.</p>
 
  <label>الصورة الأساسية</label>
  <input type="file" id="characterImage" accept="image/*">
  <img id="characterPreview" class="preview">
 
- <button id="removeBgBtn" onclick="removeWhiteBackground()">
- إزالة الخلفية البيضاء
- </button>
-
+ <button id="removeBgBtn" onclick="removeWhiteBackground()">إزالة الخلفية البيضاء</button>
  <img id="transparentPreview" class="preview">
 
- <p id="bgStatus" class="message">
- ارفع صورة الشخصية أولاً
- </p>
+ <p id="bgStatus" class="message">ارفع صورة الشخصية أولاً</p>
 
  <hr>
-
  <h3>🧩 أجزاء الشخصية</h3>
 
  <label>صورة الرأس</label>
@@ -309,14 +168,9 @@ hr{
  <input type="file" id="leftHandImage" accept="image/*">
  <img id="leftHandPreview" class="preview">
 
- <p class="muted">
- يتم حفظ الصور في قاعدة بيانات محلية على جهازك.
- </p>
-
+ <p class="muted">يتم حفظ الصور في قاعدة بيانات محلية على جهازك.</p>
  <p id="imageStatus" class="message"></p>
 </div>
-
-<!-- إعدادات الفيديو -->
 
 <div class="card">
  <h2>🎥 إعدادات الفيديو</h2>
@@ -327,355 +181,290 @@ hr{
  <p>مراجعة الفيديو: قبل النشر</p>
 </div>
 
-<!-- يوتيوب -->
-
 <div class="card">
  <h2>📤 ربط قناة يوتيوب</h2>
-
  <p>لم يتم ربط القناة بعد.</p>
-
- <p class="muted">
- سيتم إعداد الربط الرسمي والآمن لاحقاً.
- لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.
- </p>
-
- <button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">
- إعداد الربط
- </button>
+ <p class="muted">سيتم إعداد الربط الرسمي والآمن لاحقاً. لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.</p>
+ <button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">إعداد الربط</button>
 </div>
 
 </main>
 
 <script>
-
-// =====================================
-// الإعدادات العامة
-// =====================================
-
-const WORKER_URL =
-"https://ai-youtube.mohamedail656t.workers.dev/";
-
-const RULE_KEY = "aiYoutubeRules";
-const VIDEO_KEY = "aiYoutubeVideos";
-
-let currentDraft = null;
-
-
-// =====================================
-// أدوات مساعدة
-// =====================================
+const WORKER_URL="https://ai-youtube.mohamedail656t.workers.dev/";
+const RULE_KEY="aiYoutubeRules";
+const VIDEO_KEY="aiYoutubeVideos";
+let currentDraft=null;
 
 function getElement(id){
  return document.getElementById(id);
 }
 
 function showMessage(id,message){
- getElement(id).textContent = message;
+ getElement(id).textContent=message;
 }
 
 function safeParse(value,fallback){
  try{
-  return JSON.parse(value) ?? fallback;
+  return JSON.parse(value)??fallback;
  }catch(error){
   return fallback;
  }
 }
 
-
-// =====================================
-// قوانين القناة
-// =====================================
-
-const ruleFields = [
- "allowed",
- "forbidden",
- "extra"
-];
+const ruleFields=["allowed","forbidden","extra"];
 
 function getRules(){
- return safeParse(
-  localStorage.getItem(RULE_KEY),
-  {}
- );
+ return safeParse(localStorage.getItem(RULE_KEY),{});
 }
 
 function saveRules(){
  try{
-
-  const rules = {};
-
-  ruleFields.forEach(id=>{
-   rules[id] = getElement(id).value;
-  });
-
-  localStorage.setItem(
-   RULE_KEY,
-   JSON.stringify(rules)
-  );
-
-  showMessage(
-   "rulesStatus",
-   "✓ تم حفظ قوانين القناة بنجاح"
-  );
-
+  const rules={};
+  ruleFields.forEach(id=>rules[id]=getElement(id).value);
+  localStorage.setItem(RULE_KEY,JSON.stringify(rules));
+  showMessage("rulesStatus","✓ تم حفظ قوانين القناة بنجاح");
  }catch(error){
-
   console.error(error);
-
-  showMessage(
-   "rulesStatus",
-   "تعذر الحفظ في المتصفح"
-  );
-
+  showMessage("rulesStatus","تعذر الحفظ في المتصفح");
  }
 }
 
 function loadRules(){
-
- const rules = getRules();
-
- ruleFields.forEach(id=>{
-  getElement(id).value = rules[id] || "";
- });
-
+ const rules=getRules();
+ ruleFields.forEach(id=>getElement(id).value=rules[id]||"");
 }
 
 ruleFields.forEach(id=>{
- getElement(id).addEventListener(
-  "input",
-  saveRules
- );
+ getElement(id).addEventListener("input",saveRules);
 });
 
-
-// =====================================
-// فحص القوانين
-// =====================================
-
 function checkTopicRules(topic){
+ const forbiddenText=(getRules().forbidden||"").trim();
 
- const rules = getRules();
+ if(!forbiddenText)return true;
 
- const forbiddenText =
-  (rules.forbidden || "").trim();
-
- if(!forbiddenText){
-  return true;
- }
-
- const forbiddenWords = forbiddenText
+ const words=forbiddenText
   .split(/[\n,،;؛]+/)
   .map(word=>word.trim())
   .filter(Boolean);
 
- const normalizedTopic = topic.toLowerCase();
-
- const blocked = forbiddenWords.find(word=>
-  normalizedTopic.includes(word.toLowerCase())
+ const blocked=words.find(word=>
+  topic.toLowerCase().includes(word.toLowerCase())
  );
 
  if(blocked){
-
-  showMessage(
-   "draftStatus",
-   "الموضوع قد يتعارض مع قوانين القناة: " + blocked
-  );
-
+  showMessage("draftStatus","الموضوع قد يتعارض مع قوانين القناة: "+blocked);
   return false;
  }
 
  return true;
 }
 
-
-// =====================================
-// إنشاء السيناريو
-// =====================================
-
 async function createDraft(){
-
- const topic =
-  getElement("videoTopic").value.trim();
-
- const style =
-  getElement("videoStyle").value;
-
- const duration =
-  getElement("videoDuration").value;
-
- const status =
-  getElement("draftStatus");
-
- const button =
-  getElement("createDraftBtn");
+ const topic=getElement("videoTopic").value.trim();
+ const style=getElement("videoStyle").value;
+ const duration=getElement("videoDuration").value;
+ const status=getElement("draftStatus");
+ const button=getElement("createDraftBtn");
 
  if(!topic){
-  status.textContent =
-   "اكتب موضوع الفيديو أولاً.";
+  status.textContent="اكتب موضوع الفيديو أولاً.";
   return;
  }
 
- if(!checkTopicRules(topic)){
-  return;
- }
+ if(!checkTopicRules(topic))return;
 
- button.disabled = true;
-
- button.textContent =
-  "🤖 الذكاء الاصطناعي يكتب الآن...";
-
- status.textContent =
-  "جارٍ الاتصال بالذكاء الاصطناعي...";
+ button.disabled=true;
+ button.textContent="🤖 الذكاء الاصطناعي يكتب الآن...";
+ status.textContent="جارٍ الاتصال بالذكاء الاصطناعي...";
 
  try{
+  const response=await fetch(WORKER_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    topic,
+    style,
+    duration:Number(duration)
+   })
+  });
 
-  const response = await fetch(
-   WORKER_URL,
-   {
-    method:"POST",
-
-    headers:{
-     "Content-Type":"application/json"
-    },
-
-    body:JSON.stringify({
-     topic:topic,
-     style:style,
-     duration:Number(duration)
-    })
-   }
-  );
-
-  const responseText = await response.text();
-
+  const responseText=await response.text();
   let data;
 
   try{
-   data = JSON.parse(responseText);
+   data=JSON.parse(responseText);
   }catch(error){
-   throw new Error(
-    "الخادم أرسل استجابة غير مفهومة."
-   );
+   throw new Error("الخادم أرسل استجابة غير مفهومة.");
   }
 
   if(!response.ok){
-
    throw new Error(
-    data.details ||
-    data.error ||
-    "خطأ في الاتصال بالخادم: " + response.status
+    data.details||data.error||"خطأ في الاتصال بالخادم: "+response.status
    );
-
   }
 
   if(!data.success){
-
-   throw new Error(
-    data.details ||
-    data.error ||
-    "فشل إنشاء السيناريو."
-   );
-
+   throw new Error(data.details||data.error||"فشل إنشاء السيناريو.");
   }
 
-  let script = "";
+  let script="";
 
-  if(typeof data.script === "string"){
-   script = data.script;
+  if(typeof data.script==="string"){
+   script=data.script;
   }else if(data.script){
-   script = JSON.stringify(
-    data.script,
-    null,
-    2
-   );
+   script=JSON.stringify(data.script,null,2);
   }
 
   if(!script){
-   throw new Error(
-    "لم يرجع الذكاء الاصطناعي أي سيناريو."
-   );
+   throw new Error("لم يرجع الذكاء الاصطناعي أي سيناريو.");
   }
 
-  const title =
-   topic.length > 65
-   ? topic.slice(0,65) + "..."
-   : topic;
+  const title=topic.length>65?topic.slice(0,65)+"...":topic;
 
-  currentDraft = {
+  currentDraft={
    id:Date.now(),
-   title:title,
-   topic:topic,
-   style:style,
-   duration:duration,
-   script:script,
-   state:"مسودة بالذكاء الاصطناعي"
+   title,
+   topic,
+   style,
+   duration,
+   script,
+   state:"مسودة بالذكاء الاصطناعي",
+   scenes:[]
   };
 
-  getElement("draftTitle").value = title;
+  getElement("draftTitle").value=title;
+  getElement("draftScript").value=script;
+  getElement("scenesResult").hidden=true;
+  getElement("scenesList").replaceChildren();
+  getElement("draftResult").hidden=false;
 
-  getElement("draftScript").value = script;
-
-  getElement("draftResult").hidden = false;
-
-  status.textContent =
-   "✓ تم إنشاء السيناريو بواسطة الذكاء الاصطناعي!";
-
-  getElement("aiConnectionStatus").textContent =
-   "✓ تم الاتصال بالذكاء الاصطناعي بنجاح.";
+  status.textContent="✓ تم إنشاء السيناريو بواسطة الذكاء الاصطناعي!";
+  getElement("aiConnectionStatus").textContent="✓ تم الاتصال بالذكاء الاصطناعي بنجاح.";
 
  }catch(error){
-
   console.error(error);
-
-  status.textContent =
-   "تعذر إنشاء السيناريو: " + error.message;
-
-  getElement("aiConnectionStatus").textContent =
-   "تعذر الاتصال بالذكاء الاصطناعي.";
-
+  status.textContent="تعذر إنشاء السيناريو: "+error.message;
+  getElement("aiConnectionStatus").textContent="تعذر الاتصال بالذكاء الاصطناعي.";
  }finally{
-
-  button.disabled = false;
-
-  button.textContent =
-   "إنشاء سيناريو بالذكاء الاصطناعي";
-
+  button.disabled=false;
+  button.textContent="إنشاء سيناريو بالذكاء الاصطناعي";
  }
-
 }
 
+// تقسيم النص محلياً اعتماداً على عناوين المشاهد الموجودة في السيناريو.
+function parseScenes(script){
+ const lines=String(script||"").split(/\r?\n/);
+ const scenes=[];
+ let current=null;
 
-// =====================================
-// المسودات
-// =====================================
+ const headingPattern=/^(?:المشهد\s*(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)|scene\s*\d+|المقدمة|الخاتمة|المشهد الختامي)\s*[:：\-–—]*/i;
+
+ function saveCurrent(){
+  if(current&&current.text.trim())scenes.push(current);
+ }
+
+ lines.forEach(line=>{
+  const trimmed=line.trim();
+
+  if(headingPattern.test(trimmed)){
+   saveCurrent();
+   current={
+    title:trimmed.replace(/^#+\s*/,""),
+    text:""
+   };
+  }else if(current){
+   current.text+=line+"\n";
+  }
+ });
+
+ saveCurrent();
+
+ if(scenes.length===0){
+  const paragraphs=String(script||"")
+   .split(/\n\s*\n/)
+   .map(x=>x.trim())
+   .filter(Boolean);
+
+  if(paragraphs.length>1){
+   paragraphs.forEach((part,index)=>{
+    scenes.push({
+     title:"المشهد "+(index+1),
+     text:part
+    });
+   });
+  }else if(String(script||"").trim()){
+   scenes.push({
+    title:"السيناريو الكامل",
+    text:String(script).trim()
+   });
+  }
+ }
+
+ return scenes;
+}
+
+function renderSceneCards(container,scenes){
+ container.replaceChildren();
+
+ if(!Array.isArray(scenes)||!scenes.length){
+  const empty=document.createElement("p");
+  empty.className="muted";
+  empty.textContent="لا توجد مشاهد لعرضها.";
+  container.appendChild(empty);
+  return;
+ }
+
+ scenes.forEach((scene,index)=>{
+  const card=document.createElement("div");
+  card.className="scene-card";
+
+  const title=document.createElement("h4");
+  title.textContent="🎬 "+(scene.title||"المشهد "+(index+1));
+
+  const content=document.createElement("pre");
+  content.textContent=scene.text||"";
+
+  card.append(title,content);
+  container.appendChild(card);
+ });
+}
+
+function convertToScenes(){
+ const script=getElement("draftScript").value.trim();
+
+ if(!script){
+  showMessage("draftStatus","اكتب السيناريو أولاً.");
+  return;
+ }
+
+ const scenes=parseScenes(script);
+
+ if(currentDraft)currentDraft.scenes=scenes;
+
+ renderSceneCards(getElement("scenesList"),scenes);
+ getElement("scenesResult").hidden=false;
+
+ showMessage(
+  "draftStatus",
+  "✓ تم تقسيم السيناريو إلى "+scenes.length+" مشهد. راجعها ثم احفظ الفيديو."
+ );
+}
 
 function getSavedVideos(){
-
- return safeParse(
-  localStorage.getItem(VIDEO_KEY),
-  []
- );
-
+ return safeParse(localStorage.getItem(VIDEO_KEY),[]);
 }
 
 function saveVideos(videos){
-
- localStorage.setItem(
-  VIDEO_KEY,
-  JSON.stringify(videos)
- );
-
+ localStorage.setItem(VIDEO_KEY,JSON.stringify(videos));
 }
 
 function saveDraft(){
-
  if(!currentDraft)return;
 
- const title =
-  getElement("draftTitle").value.trim();
-
- const script =
-  getElement("draftScript").value;
+ const title=getElement("draftTitle").value.trim();
+ const script=getElement("draftScript").value;
 
  if(!title){
   alert("اكتب عنوان الفيديو أولاً.");
@@ -688,244 +477,170 @@ function saveDraft(){
  }
 
  try{
+  currentDraft.title=title;
+  currentDraft.script=script;
 
-  currentDraft.title = title;
-  currentDraft.script = script;
+  // إعادة التقسيم عند الحفظ حتى لا نحفظ مشاهد قديمة بعد تعديل النص.
+  currentDraft.scenes=parseScenes(script);
 
-  const videos = getSavedVideos();
-
-  const existingIndex = videos.findIndex(
-   video=>video.id === currentDraft.id
+  const videos=getSavedVideos();
+  const existingIndex=videos.findIndex(
+   video=>video.id===currentDraft.id
   );
 
-  if(existingIndex >= 0){
-
-   videos[existingIndex] = currentDraft;
-
+  if(existingIndex>=0){
+   videos[existingIndex]=currentDraft;
   }else{
-
    videos.unshift(currentDraft);
-
   }
 
   saveVideos(videos);
 
-  showMessage(
-   "draftStatus",
-   "✓ تم حفظ الفيديو بنجاح"
-  );
+  showMessage("draftStatus","✓ تم حفظ الفيديو والمشاهد بنجاح");
+  getElement("draftResult").hidden=true;
+  getElement("videoTopic").value="";
 
-  getElement("draftResult").hidden = true;
-
-  getElement("videoTopic").value = "";
-
-  currentDraft = null;
-
+  currentDraft=null;
   showVideos();
 
  }catch(error){
-
   console.error(error);
-
-  showMessage(
-   "draftStatus",
-   "تعذر الحفظ. قد تكون مساحة التخزين ممتلئة."
-  );
-
+  showMessage("draftStatus","تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.");
  }
-
 }
 
 function cancelDraft(){
-
- currentDraft = null;
-
- getElement("draftResult").hidden = true;
-
- showMessage(
-  "draftStatus",
-  "تم إلغاء المسودة الحالية."
- );
-
+ currentDraft=null;
+ getElement("draftResult").hidden=true;
+ getElement("scenesResult").hidden=true;
+ getElement("scenesList").replaceChildren();
+ showMessage("draftStatus","تم إلغاء المسودة الحالية.");
 }
 
-
-// =====================================
-// عرض الفيديوهات
-// =====================================
-
 function showVideos(){
-
- const list = getElement("videoList");
-
- const videos = getSavedVideos();
+ const list=getElement("videoList");
+ const videos=getSavedVideos();
 
  list.replaceChildren();
 
- if(videos.length === 0){
-
-  const empty = document.createElement("p");
-
-  empty.className = "muted";
-
-  empty.textContent =
-   "لا توجد فيديوهات محفوظة حتى الآن.";
-
+ if(!videos.length){
+  const empty=document.createElement("p");
+  empty.className="muted";
+  empty.textContent="لا توجد فيديوهات محفوظة حتى الآن.";
   list.appendChild(empty);
-
   return;
  }
 
  videos.forEach(video=>{
+  const card=document.createElement("div");
+  card.className="video-card";
 
-  const card = document.createElement("div");
+  const heading=document.createElement("h3");
+  heading.textContent=video.title||"بدون عنوان";
 
-  card.className = "video-card";
+  const info=document.createElement("p");
+  info.className="muted";
+  info.textContent=(video.style||"")+" • "+(video.duration||"")+" ثانية";
 
-  const heading = document.createElement("h3");
+  const tag=document.createElement("span");
+  tag.className="tag";
+  tag.textContent=video.state||"مسودة";
 
-  heading.textContent = video.title || "بدون عنوان";
+  const actions=document.createElement("div");
+  actions.className="actions";
 
-  const info = document.createElement("p");
+  const preview=document.createElement("button");
+  preview.className="secondary";
+  preview.textContent="عرض السيناريو والمشاهد";
+  preview.onclick=()=>showScript(video.id);
 
-  info.className = "muted";
+  const edit=document.createElement("button");
+  edit.className="success";
+  edit.textContent="تعديل";
+  edit.onclick=()=>editVideo(video.id);
 
-  info.textContent =
-   (video.style || "") +
-   " • " +
-   (video.duration || "") +
-   " ثانية";
-
-  const tag = document.createElement("span");
-
-  tag.className = "tag";
-
-  tag.textContent =
-   video.state || "مسودة";
-
-  const actions = document.createElement("div");
-
-  actions.className = "actions";
-
-  const preview = document.createElement("button");
-
-  preview.className = "secondary";
-
-  preview.textContent = "عرض السيناريو";
-
-  preview.onclick = ()=>showScript(video.id);
-
-  const edit = document.createElement("button");
-
-  edit.className = "success";
-
-  edit.textContent = "تعديل";
-
-  edit.onclick = ()=>editVideo(video.id);
-
-  const remove = document.createElement("button");
-
-  remove.className = "delete";
-
-  remove.textContent = "حذف";
-
-  remove.onclick = ()=>deleteVideo(video.id);
+  const remove=document.createElement("button");
+  remove.className="delete";
+  remove.textContent="حذف";
+  remove.onclick=()=>deleteVideo(video.id);
 
   actions.append(preview,edit,remove);
-
-  card.append(
-   heading,
-   info,
-   tag,
-   actions
-  );
-
+  card.append(heading,info,tag,actions);
   list.appendChild(card);
-
  });
-
 }
 
-
-// =====================================
-// عرض السيناريو
-// =====================================
-
 function showScript(id){
-
- const video = getSavedVideos().find(
-  item=>item.id === id
- );
-
+ const video=getSavedVideos().find(item=>item.id===id);
  if(!video)return;
 
- const old = getElement("scriptViewer");
-
+ const old=getElement("scriptViewer");
  if(old)old.remove();
 
- const box = document.createElement("div");
+ const box=document.createElement("div");
+ box.id="scriptViewer";
+ box.className="video-card";
 
- box.id = "scriptViewer";
+ const heading=document.createElement("h3");
+ heading.textContent=video.title||"بدون عنوان";
 
- box.className = "video-card";
+ const scriptHeading=document.createElement("h4");
+ scriptHeading.textContent="📝 السيناريو";
 
- const heading = document.createElement("h3");
+ const script=document.createElement("pre");
+ script.textContent=video.script||"";
 
- heading.textContent = video.title;
+ const scenesHeading=document.createElement("h4");
+ scenesHeading.textContent="🎞️ مشاهد الفيديو";
 
- const script = document.createElement("pre");
+ const scenesContainer=document.createElement("div");
 
- script.textContent = video.script;
+ const savedScenes=
+  Array.isArray(video.scenes)&&video.scenes.length
+  ?video.scenes
+  :parseScenes(video.script||"");
 
- const close = document.createElement("button");
+ renderSceneCards(scenesContainer,savedScenes);
 
- close.className = "secondary";
-
- close.textContent = "إغلاق";
-
- close.onclick = ()=>box.remove();
+ const close=document.createElement("button");
+ close.className="secondary";
+ close.textContent="إغلاق";
+ close.onclick=()=>box.remove();
 
  box.append(
   heading,
+  scriptHeading,
   script,
+  scenesHeading,
+  scenesContainer,
   close
  );
 
  getElement("videoList").prepend(box);
-
 }
 
-
-// =====================================
-// تعديل الفيديو
-// =====================================
-
 function editVideo(id){
-
- const video = getSavedVideos().find(
-  item=>item.id === id
- );
-
+ const video=getSavedVideos().find(item=>item.id===id);
  if(!video)return;
 
- currentDraft = {...video};
+ currentDraft={...video};
 
- getElement("videoTopic").value =
-  video.topic || "";
+ getElement("videoTopic").value=video.topic||"";
+ getElement("videoStyle").value=video.style||"قصة مشوقة";
+ getElement("videoDuration").value=String(video.duration||120);
+ getElement("draftTitle").value=video.title||"";
+ getElement("draftScript").value=video.script||"";
 
- getElement("videoStyle").value =
-  video.style || "قصة مشوقة";
+ const scenes=
+  Array.isArray(video.scenes)&&video.scenes.length
+  ?video.scenes
+  :parseScenes(video.script||"");
 
- getElement("videoDuration").value =
-  String(video.duration || 120);
+ currentDraft.scenes=scenes;
 
- getElement("draftTitle").value =
-  video.title || "";
-
- getElement("draftScript").value =
-  video.script || "";
-
- getElement("draftResult").hidden = false;
+ renderSceneCards(getElement("scenesList"),scenes);
+ getElement("scenesResult").hidden=!scenes.length;
+ getElement("draftResult").hidden=false;
 
  showMessage(
   "draftStatus",
@@ -933,648 +648,319 @@ function editVideo(id){
  );
 
  window.scrollTo({
-  top:getElement("draftResult").getBoundingClientRect().top +
-   window.scrollY - 100,
+  top:getElement("draftResult").getBoundingClientRect().top+window.scrollY-100,
   behavior:"smooth"
  });
-
 }
-
-
-// =====================================
-// حذف الفيديو
-// =====================================
 
 function deleteVideo(id){
+ if(!confirm("هل تريد حذف هذه المسودة؟"))return;
 
- if(!confirm("هل تريد حذف هذه المسودة؟")){
-  return;
- }
-
- const videos = getSavedVideos().filter(
-  video=>video.id !== id
- );
+ const videos=getSavedVideos().filter(video=>video.id!==id);
 
  try{
-
   saveVideos(videos);
-
   showVideos();
-
  }catch(error){
-
   alert("تعذر حذف المسودة.");
-
  }
-
 }
 
-
-// =====================================
-// قاعدة بيانات الصور IndexedDB
-// =====================================
-
+// IndexedDB لصور الشخصية
 function openCharacterDB(){
-
  return new Promise((resolve,reject)=>{
-
   if(!window.indexedDB){
-   reject(new Error(
-    "المتصفح لا يدعم قاعدة بيانات الصور."
-   ));
+   reject(new Error("المتصفح لا يدعم قاعدة بيانات الصور."));
    return;
   }
 
-  const request = indexedDB.open(
-   "AIYouTubeDB",
-   1
-  );
+  const request=indexedDB.open("AIYouTubeDB",1);
 
-  request.onupgradeneeded = ()=>{
-
-   const db = request.result;
+  request.onupgradeneeded=()=>{
+   const db=request.result;
 
    if(!db.objectStoreNames.contains("images")){
-
     db.createObjectStore("images");
-
    }
-
   };
 
-  request.onsuccess = ()=>{
-   resolve(request.result);
-  };
-
-  request.onerror = ()=>{
-   reject(request.error);
-  };
-
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
  });
-
 }
-
-
-// =====================================
-// حفظ الصور
-// =====================================
 
 async function saveImage(key,file){
-
- const db = await openCharacterDB();
+ const db=await openCharacterDB();
 
  return new Promise((resolve,reject)=>{
+  const transaction=db.transaction("images","readwrite");
 
-  const transaction =
-   db.transaction("images","readwrite");
+  transaction.objectStore("images").put(file,key);
 
-  transaction.objectStore("images").put(
-   file,
-   key
-  );
-
-  transaction.oncomplete = ()=>{
+  transaction.oncomplete=()=>{
    db.close();
    resolve();
   };
 
-  transaction.onerror = ()=>{
-   const error = transaction.error;
+  transaction.onerror=()=>{
+   const error=transaction.error;
    db.close();
    reject(error);
   };
-
  });
-
 }
 
-
-// =====================================
-// تحميل الصور
-// =====================================
-
 async function loadImage(key,previewId){
-
- const db = await openCharacterDB();
+ const db=await openCharacterDB();
 
  return new Promise((resolve,reject)=>{
+  const transaction=db.transaction("images","readonly");
+  const request=transaction.objectStore("images").get(key);
 
-  const transaction =
-   db.transaction("images","readonly");
-
-  const request =
-   transaction.objectStore("images").get(key);
-
-  request.onsuccess = ()=>{
-
-   const file = request.result;
+  request.onsuccess=()=>{
+   const file=request.result;
 
    if(file){
-
-    const preview = getElement(previewId);
+    const preview=getElement(previewId);
 
     if(preview.dataset.url){
-
-     URL.revokeObjectURL(
-      preview.dataset.url
-     );
-
+     URL.revokeObjectURL(preview.dataset.url);
     }
 
-    const url = URL.createObjectURL(file);
-
-    preview.src = url;
-
-    preview.dataset.url = url;
-
-    preview.style.display = "block";
-
+    const url=URL.createObjectURL(file);
+    preview.src=url;
+    preview.dataset.url=url;
+    preview.style.display="block";
    }
-
   };
 
-  request.onerror = ()=>{
-
-   const error = request.error;
-
+  request.onerror=()=>{
+   const error=request.error;
    db.close();
-
    reject(error);
-
   };
 
-  transaction.oncomplete = ()=>{
+  transaction.oncomplete=()=>{
    db.close();
    resolve();
   };
 
-  transaction.onerror = ()=>{
+  transaction.onerror=()=>{
    db.close();
    reject(transaction.error);
   };
-
  });
-
 }
 
-
-// =====================================
-// إعداد صور الشخصية
-// =====================================
-
-const imageFields = [
-
- {
-  input:"characterImage",
-  key:"character",
-  preview:"characterPreview"
- },
-
- {
-  input:"headImage",
-  key:"head",
-  preview:"headPreview"
- },
-
- {
-  input:"rightHandImage",
-  key:"rightHand",
-  preview:"rightHandPreview"
- },
-
- {
-  input:"leftHandImage",
-  key:"leftHand",
-  preview:"leftHandPreview"
- }
-
+const imageFields=[
+ {input:"characterImage",key:"character",preview:"characterPreview"},
+ {input:"headImage",key:"head",preview:"headPreview"},
+ {input:"rightHandImage",key:"rightHand",preview:"rightHandPreview"},
+ {input:"leftHandImage",key:"leftHand",preview:"leftHandPreview"}
 ];
 
-
 function setPreview(file,previewId){
-
- const preview = getElement(previewId);
+ const preview=getElement(previewId);
 
  if(preview.dataset.url){
-
-  URL.revokeObjectURL(
-   preview.dataset.url
-  );
-
+  URL.revokeObjectURL(preview.dataset.url);
  }
 
- const url = URL.createObjectURL(file);
-
- preview.src = url;
-
- preview.dataset.url = url;
-
- preview.style.display = "block";
-
+ const url=URL.createObjectURL(file);
+ preview.src=url;
+ preview.dataset.url=url;
+ preview.style.display="block";
 }
 
-
-// =====================================
-// استقبال الصور
-// =====================================
-
 imageFields.forEach(item=>{
+ getElement(item.input).addEventListener("change",async function(){
+  const file=this.files[0];
 
- const input = getElement(item.input);
+  if(!file)return;
 
- input.addEventListener(
-  "change",
-  async function(){
-
-   const file = this.files[0];
-
-   if(!file)return;
-
-   if(!file.type.startsWith("image/")){
-
-    alert("من فضلك اختر صورة صحيحة.");
-
-    this.value = "";
-
-    return;
-
-   }
-
-   try{
-
-    await saveImage(item.key,file);
-
-    setPreview(file,item.preview);
-
-    if(item.key === "character"){
-
-     getElement(
-      "transparentPreview"
-     ).style.display = "none";
-
-     showMessage(
-      "bgStatus",
-      "تم رفع صورة جديدة. يمكنك إزالة الخلفية."
-     );
-
-    }
-
-    showMessage(
-     "imageStatus",
-     "✓ تم حفظ الصورة بنجاح"
-    );
-
-   }catch(error){
-
-    console.error(error);
-
-    showMessage(
-     "imageStatus",
-     "تعذر حفظ الصورة: " + error.message
-    );
-
-   }
-
+  if(!file.type.startsWith("image/")){
+   alert("من فضلك اختر صورة صحيحة.");
+   this.value="";
+   return;
   }
- );
 
+  try{
+   await saveImage(item.key,file);
+   setPreview(file,item.preview);
+
+   if(item.key==="character"){
+    getElement("transparentPreview").style.display="none";
+    showMessage("bgStatus","تم رفع صورة جديدة. يمكنك إزالة الخلفية.");
+   }
+
+   showMessage("imageStatus","✓ تم حفظ الصورة بنجاح");
+
+  }catch(error){
+   console.error(error);
+   showMessage("imageStatus","تعذر حفظ الصورة: "+error.message);
+  }
+ });
 });
 
-
-// =====================================
-// استعادة الصور المحفوظة
-// =====================================
-
 async function showSavedImages(){
-
  try{
-
   for(const item of imageFields){
-
-   await loadImage(
-    item.key,
-    item.preview
-   );
-
+   await loadImage(item.key,item.preview);
   }
 
-  await loadImage(
-   "character-processed",
-   "transparentPreview"
-  );
+  await loadImage("character-processed","transparentPreview");
 
-  const processed =
-   getElement("transparentPreview");
-
-  if(processed.style.display === "block"){
-
-   showMessage(
-    "bgStatus",
-    "✓ تم استعادة صورة الشخصية المعالجة"
-   );
-
+  if(getElement("transparentPreview").style.display==="block"){
+   showMessage("bgStatus","✓ تم استعادة صورة الشخصية المعالجة");
   }
 
  }catch(error){
-
-  console.error(
-   "تعذر تحميل الصور",
-   error
-  );
-
-  showMessage(
-   "imageStatus",
-   "تعذر استعادة الصور المحفوظة."
-  );
-
+  console.error("تعذر تحميل الصور",error);
+  showMessage("imageStatus","تعذر استعادة الصور المحفوظة.");
  }
-
 }
 
-
-// =====================================
-// إزالة الخلفية البيضاء
-// =====================================
-
 async function removeWhiteBackground(){
-
- const status = getElement("bgStatus");
-
- const button = getElement("removeBgBtn");
-
- let bitmap = null;
+ const status=getElement("bgStatus");
+ const button=getElement("removeBgBtn");
+ let bitmap=null;
 
  try{
+  button.disabled=true;
+  status.textContent="جارٍ إزالة الخلفية...";
 
-  button.disabled = true;
+  const db=await openCharacterDB();
 
-  status.textContent =
-   "جارٍ إزالة الخلفية...";
+  const original=await new Promise((resolve,reject)=>{
+   const transaction=db.transaction("images","readonly");
+   const request=transaction.objectStore("images").get("character");
 
-  const db = await openCharacterDB();
-
-  const original = await new Promise(
-   (resolve,reject)=>{
-
-    const transaction =
-     db.transaction("images","readonly");
-
-    const request =
-     transaction.objectStore("images").get(
-      "character"
-     );
-
-    request.onsuccess = ()=>{
-     resolve(request.result);
-    };
-
-    request.onerror = ()=>{
-     reject(request.error);
-    };
-
-    transaction.oncomplete = ()=>{
-     db.close();
-    };
-
-   }
-  );
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+   transaction.oncomplete=()=>db.close();
+  });
 
   if(!original){
-
-   status.textContent =
-    "ارفع صورة الشخصية أولاً.";
-
+   status.textContent="ارفع صورة الشخصية أولاً.";
    return;
-
   }
 
-  bitmap = await createImageBitmap(original);
+  bitmap=await createImageBitmap(original);
 
-  const scale = Math.min(
+  const scale=Math.min(
    1,
-   1200 / Math.max(
-    bitmap.width,
-    bitmap.height
-   )
+   1200/Math.max(bitmap.width,bitmap.height)
   );
 
-  const canvas =
-   document.createElement("canvas");
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(bitmap.width*scale);
+  canvas.height=Math.round(bitmap.height*scale);
 
-  canvas.width =
-   Math.round(bitmap.width * scale);
-
-  canvas.height =
-   Math.round(bitmap.height * scale);
-
-  const ctx = canvas.getContext(
-   "2d",
-   {willReadFrequently:true}
-  );
+  const ctx=canvas.getContext("2d",{
+   willReadFrequently:true
+  });
 
   if(!ctx){
-
-   throw new Error(
-    "المتصفح لا يدعم معالجة الصور."
-   );
-
+   throw new Error("المتصفح لا يدعم معالجة الصور.");
   }
 
-  ctx.drawImage(
-   bitmap,
-   0,
-   0,
-   canvas.width,
-   canvas.height
-  );
-
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
   bitmap.close();
-  bitmap = null;
+  bitmap=null;
 
-  const image = ctx.getImageData(
-   0,
-   0,
-   canvas.width,
-   canvas.height
+  const image=ctx.getImageData(
+   0,0,canvas.width,canvas.height
   );
 
-  const pixels = image.data;
-
-  const width = canvas.width;
-  const height = canvas.height;
-
-  const total = width * height;
+  const pixels=image.data;
+  const width=canvas.width;
+  const height=canvas.height;
+  const total=width*height;
 
   function isWhite(index){
+   const i=index*4;
+   const r=pixels[i];
+   const g=pixels[i+1];
+   const b=pixels[i+2];
 
-   const i = index * 4;
-
-   const r = pixels[i];
-   const g = pixels[i+1];
-   const b = pixels[i+2];
-
-   return (
-    r >= 235 &&
-    g >= 235 &&
-    b >= 235 &&
-    Math.max(r,g,b) -
-    Math.min(r,g,b) < 30
-   );
-
+   return r>=235&&g>=235&&b>=235&&
+    Math.max(r,g,b)-Math.min(r,g,b)<30;
   }
 
-  const visited = new Uint8Array(total);
+  const visited=new Uint8Array(total);
+  const queue=new Int32Array(total);
 
-  const queue = new Int32Array(total);
-
-  let start = 0;
-  let end = 0;
+  let start=0;
+  let end=0;
 
   function add(index){
-
-   if(index < 0 || index >= total){
+   if(index<0||index>=total||visited[index]||!isWhite(index)){
     return;
    }
 
-   if(visited[index]){
-    return;
-   }
-
-   if(!isWhite(index)){
-    return;
-   }
-
-   visited[index] = 1;
-
-   queue[end++] = index;
-
+   visited[index]=1;
+   queue[end++]=index;
   }
 
-  // حدود الصورة
-
   for(let x=0;x<width;x++){
-
    add(x);
-
-   add(
-    (height-1)*width+x
-   );
-
+   add((height-1)*width+x);
   }
 
   for(let y=0;y<height;y++){
-
    add(y*width);
-
    add(y*width+width-1);
-
   }
 
-  // البحث عن اللون الأبيض المتصل بالحواف
+  while(start<end){
+   const index=queue[start++];
+   const x=index%width;
+   const y=Math.floor(index/width);
 
-  while(start < end){
-
-   const index = queue[start++];
-
-   const x = index % width;
-
-   const y = Math.floor(index / width);
-
-   if(x > 0)add(index-1);
-
-   if(x < width-1)add(index+1);
-
-   if(y > 0)add(index-width);
-
-   if(y < height-1)add(index+width);
-
+   if(x>0)add(index-1);
+   if(x<width-1)add(index+1);
+   if(y>0)add(index-width);
+   if(y<height-1)add(index+width);
   }
-
-  // جعل الخلفية شفافة
 
   for(let i=0;i<total;i++){
-
    if(visited[i]){
-
-    pixels[i*4+3] = 0;
-
+    pixels[i*4+3]=0;
    }
-
   }
 
-  ctx.putImageData(
-   image,
-   0,
-   0
-  );
+  ctx.putImageData(image,0,0);
 
-  const result = await new Promise(
-   (resolve,reject)=>{
+  const result=await new Promise((resolve,reject)=>{
+   canvas.toBlob(blob=>{
+    if(blob){
+     resolve(blob);
+    }else{
+     reject(new Error("تعذر تجهيز الصورة."));
+    }
+   },"image/png");
+  });
 
-    canvas.toBlob(blob=>{
+  await saveImage("character-processed",result);
+  setPreview(result,"transparentPreview");
 
-     if(blob){
-
-      resolve(blob);
-
-     }else{
-
-      reject(
-       new Error("تعذر تجهيز الصورة.")
-      );
-
-     }
-
-    },"image/png");
-
-   }
-  );
-
-  await saveImage(
-   "character-processed",
-   result
-  );
-
-  setPreview(
-   result,
-   "transparentPreview"
-  );
-
-  status.textContent =
-   "✓ تمت إزالة الخلفية وحفظ الصورة بنجاح.";
+  status.textContent="✓ تمت إزالة الخلفية وحفظ الصورة بنجاح.";
 
  }catch(error){
-
   console.error(error);
-
-  status.textContent =
-   "حدث خطأ أثناء معالجة الصورة: " +
-   error.message;
+  status.textContent="حدث خطأ أثناء معالجة الصورة: "+error.message;
 
  }finally{
-
-  if(bitmap){
-   bitmap.close();
-  }
-
-  button.disabled = false;
-
+  if(bitmap)bitmap.close();
+  button.disabled=false;
  }
-
 }
 
-
-// =====================================
 // تشغيل الموقع
-// =====================================
-
 loadRules();
-
 showVideos();
-
 showSavedImages();
 
 </script>
-
 </body>
 </html>
