@@ -37,6 +37,7 @@ header p{color:#9ca3af}
 }
 
 .card h2{font-size:19px;margin-top:0}
+
 .status{color:#34d399}
 
 .item{
@@ -58,6 +59,11 @@ button{
  font-size:16px;
  cursor:pointer;
  width:100%;
+}
+
+button:disabled{
+ opacity:.5;
+ cursor:not-allowed;
 }
 
 input,textarea{
@@ -86,6 +92,12 @@ label{color:#cbd5e1}
  color:#34d399;
  font-size:13px;
  margin-top:10px;
+}
+
+hr{
+ border:0;
+ border-top:1px solid #34425c;
+ margin:20px 0;
 }
 </style>
 </head>
@@ -234,11 +246,8 @@ function loadRules(){
  }
 }
 
-// حفظ تلقائي عند الكتابة
 ruleFields.forEach(id=>{
- document.getElementById(id).addEventListener("input",()=>{
-  saveRules();
- });
+ document.getElementById(id).addEventListener("input",saveRules);
 });
 
 loadRules();
@@ -284,8 +293,15 @@ async function saveImage(key,file){
 
   transaction.objectStore("images").put(file,key);
 
-  transaction.oncomplete = ()=>resolve();
-  transaction.onerror = ()=>reject(transaction.error);
+  transaction.oncomplete = ()=>{
+   db.close();
+   resolve();
+  };
+
+  transaction.onerror = ()=>{
+   db.close();
+   reject(transaction.error);
+  };
 
  });
 }
@@ -318,10 +334,14 @@ async function loadImage(key,previewId){
     preview.style.display = "block";
    }
 
+   db.close();
    resolve();
   };
 
-  request.onerror = ()=>reject(request.error);
+  request.onerror = ()=>{
+   db.close();
+   reject(request.error);
+  };
 
  });
 }
@@ -369,10 +389,20 @@ imageFields.forEach(item=>{
    preview.dataset.url = url;
    preview.style.display = "block";
 
+   // عند رفع شخصية جديدة نخفي المعاينة المعالجة القديمة
+   if(item.key === "character"){
+    const processed = document.getElementById("transparentPreview");
+    processed.style.display = "none";
+    document.getElementById("bgStatus").textContent =
+     "تم رفع صورة جديدة. يمكنك إزالة الخلفية.";
+   }
+
    document.getElementById("imageStatus").textContent =
     "✓ تم حفظ الصورة بنجاح";
 
   }catch(error){
+
+   console.error(error);
 
    document.getElementById("imageStatus").textContent =
     "تعذر حفظ الصورة";
@@ -384,7 +414,10 @@ imageFields.forEach(item=>{
 });
 
 
+// ========================
 // استعادة الصور المحفوظة
+// ========================
+
 async function showSavedImages(){
 
  try{
@@ -393,15 +426,34 @@ async function showSavedImages(){
    await loadImage(item.key,item.preview);
   }
 
+  // الكود الثالث: استعادة الصورة بعد إزالة الخلفية
+  await loadImage(
+   "character-processed",
+   "transparentPreview"
+  );
+
+  const processed = document.getElementById("transparentPreview");
+
+  if(processed.style.display === "block"){
+   document.getElementById("bgStatus").textContent =
+    "✓ تم استعادة صورة الشخصية المعالجة";
+  }
+
  }catch(error){
+
   console.error("تعذر تحميل الصور",error);
+
  }
 
 }
 
 showSavedImages();
 
- 
+
+// ========================
+// إزالة الخلفية البيضاء
+// ========================
+
 async function removeWhiteBackground(){
 
  const status = document.getElementById("bgStatus");
@@ -412,16 +464,19 @@ async function removeWhiteBackground(){
   button.disabled = true;
   status.textContent = "جارٍ إزالة الخلفية...";
 
-  // تحميل الصورة الأصلية
   const db = await openCharacterDB();
 
   const original = await new Promise((resolve,reject)=>{
+
    const request = db.transaction("images")
     .objectStore("images").get("character");
 
    request.onsuccess = ()=>resolve(request.result);
    request.onerror = ()=>reject(request.error);
+
   });
+
+  db.close();
 
   if(!original){
    status.textContent = "ارفع صورة الشخصية أولاً";
