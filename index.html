@@ -5,103 +5,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI YouTube</title>
-
 <style>
 *{box-sizing:border-box}
-
-body{
- margin:0;
- background:#0b1020;
- color:white;
- font-family:Arial,sans-serif;
- padding:20px;
-}
-
-header{
- text-align:center;
- padding:25px 10px;
-}
-
+body{margin:0;background:#0b1020;color:white;font-family:Arial,sans-serif;padding:16px}
+header{text-align:center;padding:25px 10px}
 .logo{font-size:42px;color:#ff3030}
 h1{margin:10px 0;font-size:30px}
 header p{color:#9ca3af}
-
 .container{max-width:850px;margin:auto}
-
-.card{
- background:#151e32;
- border:1px solid #29364f;
- border-radius:16px;
- padding:18px;
- margin-bottom:15px;
-}
-
+.card{background:#151e32;border:1px solid #29364f;border-radius:16px;padding:18px;margin-bottom:15px}
 .card h2{font-size:19px;margin-top:0}
-
 .status{color:#34d399}
-
-.item{
- display:flex;
- align-items:center;
- gap:12px;
- padding:12px 0;
- border-bottom:1px solid #29364f;
-}
-
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #29364f}
 .item:last-child{border:0}
-
-button{
- background:#e52b35;
- color:white;
- border:0;
- border-radius:10px;
- padding:13px 20px;
- font-size:16px;
- cursor:pointer;
- width:100%;
-}
-
-button:disabled{
- opacity:.5;
- cursor:not-allowed;
-}
-
-input,textarea{
- width:100%;
- background:#0b1020;
- color:white;
- border:1px solid #34425c;
- border-radius:9px;
- padding:12px;
- margin:8px 0 15px;
-}
-
-textarea{min-height:100px}
+button{background:#e52b35;color:white;border:0;border-radius:10px;padding:13px 20px;font-size:16px;cursor:pointer;width:100%;margin-top:6px}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#34425c}
+button.delete{background:#71333b}
+input,textarea,select{width:100%;background:#0b1020;color:white;border:1px solid #34425c;border-radius:9px;padding:12px;margin:8px 0 15px}
+textarea{min-height:100px;resize:vertical}
 label{color:#cbd5e1}
-
-.preview{
- display:none;
- width:150px;
- max-height:180px;
- object-fit:contain;
- margin:10px auto;
- border-radius:12px;
-}
-
-.message{
- color:#34d399;
- font-size:13px;
- margin-top:10px;
-}
-
-hr{
- border:0;
- border-top:1px solid #34425c;
- margin:20px 0;
-}
+.preview{display:none;width:150px;max-height:180px;object-fit:contain;margin:10px auto;border-radius:12px}
+.message{color:#34d399;font-size:13px;margin-top:10px}
+.muted{color:#9ca3af;font-size:13px;line-height:1.7}
+hr{border:0;border-top:1px solid #34425c;margin:20px 0}
+.video-card{background:#0b1020;border:1px solid #34425c;border-radius:12px;padding:14px;margin-top:12px}
+.video-card h3{margin-top:0}
+.video-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,sans-serif;line-height:1.8;color:#dbeafe}
+.tag{display:inline-block;background:#26364f;border-radius:20px;padding:5px 10px;font-size:12px;color:#cbd5e1}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -114,8 +47,9 @@ hr{
 
 <div class="card">
 <h2>مرحباً بك في مركز الإدارة</h2>
-<p class="status">● المشروع جاهز للإعداد</p>
-<p>من هنا ستدير صناعة القصص والفيديوهات والنشر.</p>
+<p class="status">● لوحة الإدارة تعمل</p>
+<p>من هنا ستدير تخطيط القصص والفيديوهات وتجهيز القناة.</p>
+<p class="muted">خدمات الذكاء الاصطناعي والنشر الحقيقي سيتم توصيلها في مراحل لاحقة.</p>
 </div>
 
 <div class="card">
@@ -124,22 +58,63 @@ hr{
 <div class="item">📝 كتابة السيناريو</div>
 <div class="item">🎬 صناعة الفيديوهات</div>
 <div class="item">🖼️ تصميم الصور المصغرة</div>
+<div class="item">🎙️ التعليق الصوتي</div>
 <div class="item">📅 اختيار مواعيد النشر</div>
 <div class="item">📊 تحليل أداء القناة</div>
+<p class="muted">حالة الاتصال: لا يوجد نموذج ذكاء اصطناعي متصل حالياً.</p>
+</div>
+
+<div class="card">
+<h2>🧠 مركز تخطيط الفيديوهات</h2>
+<p class="muted">أنشئ مسودة أولية محلية، ثم راجعها وعدّلها قبل الحفظ.</p>
+
+<label>موضوع الفيديو</label>
+<textarea id="videoTopic" placeholder="مثلاً: كيف بدأت صناعة الغسالات؟"></textarea>
+
+<label>نوع الفيديو</label>
+<select id="videoStyle">
+<option>قصة مشوقة</option>
+<option>معلومات وحقائق</option>
+<option>تعليمي</option>
+<option>كوميدي</option>
+<option>تاريخي</option>
+</select>
+
+<label>مدة الفيديو</label>
+<select id="videoDuration">
+<option value="90">90 ثانية</option>
+<option value="120" selected>120 ثانية</option>
+<option value="150">150 ثانية</option>
+</select>
+
+<button id="createDraftBtn" onclick="createDraft()">إنشاء مسودة سيناريو</button>
+<p id="draftStatus" class="message"></p>
+
+<div id="draftResult" hidden>
+<hr>
+<h3>📝 مسودة الفيديو</h3>
+<label>العنوان</label>
+<input id="draftTitle">
+<label>السيناريو</label>
+<textarea id="draftScript" style="min-height:260px"></textarea>
+<button onclick="saveDraft()">حفظ في قائمة الفيديوهات</button>
+</div>
+</div>
+
+<div class="card">
+<h2>🎬 فيديوهاتي المخطط لها</h2>
+<p class="muted">المسودات محفوظة على هذا الجهاز والمتصفح.</p>
+<div id="videoList"></div>
 </div>
 
 <div class="card">
 <h2>📜 قوانين القناة</h2>
-
 <label>أنواع المحتوى المسموح</label>
 <textarea id="allowed" placeholder="اكتب أنواع القصص المسموحة"></textarea>
-
 <label>المحتوى الممنوع</label>
 <textarea id="forbidden" placeholder="اكتب الموضوعات الممنوعة"></textarea>
-
 <label>قواعد إضافية</label>
 <textarea id="extra" placeholder="اكتب أي قواعد أخرى"></textarea>
-
 <button onclick="saveRules()">حفظ القوانين</button>
 <p id="rulesStatus" class="message">الحفظ التلقائي مفعل</p>
 </div>
@@ -147,25 +122,16 @@ hr{
 <div class="card">
 <h2>🎭 شخصيتي 2D</h2>
 <p>ارفع صورة شخصيتك الأساسية.</p>
-
 <label>الصورة الأساسية</label>
 <input type="file" id="characterImage" accept="image/*">
 <img id="characterPreview" class="preview">
 
-<button id="removeBgBtn" onclick="removeWhiteBackground()">
-إزالة الخلفية البيضاء
-</button>
-
+<button id="removeBgBtn" onclick="removeWhiteBackground()">إزالة الخلفية البيضاء</button>
 <img id="transparentPreview" class="preview">
-
-<p id="bgStatus" class="message">
-ارفع صورة الشخصية أولاً
-</p>
+<p id="bgStatus" class="message">ارفع صورة الشخصية أولاً</p>
 
 <hr>
-
 <h3>🧩 أجزاء الشخصية</h3>
-
 <label>صورة الرأس</label>
 <input type="file" id="headImage" accept="image/*">
 <img id="headPreview" class="preview">
@@ -178,7 +144,7 @@ hr{
 <input type="file" id="leftHandImage" accept="image/*">
 <img id="leftHandPreview" class="preview">
 
-<p>سيتم حفظ الصور في جهازك لتجهيزها للتحريك لاحقاً.</p>
+<p class="muted">سيتم حفظ الصور في جهازك لتجهيزها للتحريك لاحقاً.</p>
 <p id="imageStatus" class="message"></p>
 </div>
 
@@ -194,17 +160,15 @@ hr{
 <div class="card">
 <h2>📤 ربط قناة يوتيوب</h2>
 <p>لم يتم ربط القناة بعد.</p>
-<button onclick="alert('سيتم إعداد الربط الآمن في مرحلة لاحقة')">
-إعداد الربط
-</button>
+<p class="muted">سيتم إعداد الربط الرسمي والآمن لاحقاً. لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.</p>
+<button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">إعداد الربط</button>
 </div>
 
 </main>
 
 <script>
-
 // ========================
-// حفظ قوانين القناة
+// قوانين القناة
 // ========================
 
 const ruleFields = ["allowed","forbidden","extra"];
@@ -212,32 +176,21 @@ const ruleFields = ["allowed","forbidden","extra"];
 function saveRules(){
  try{
   const rules = {};
-
   ruleFields.forEach(id=>{
    rules[id] = document.getElementById(id).value;
   });
-
-  localStorage.setItem(
-   "aiYoutubeRules",
-   JSON.stringify(rules)
-  );
-
-  document.getElementById("rulesStatus").textContent =
-   "✓ تم حفظ القوانين بنجاح";
-
+  localStorage.setItem("aiYoutubeRules",JSON.stringify(rules));
+  document.getElementById("rulesStatus").textContent = "✓ تم حفظ القوانين بنجاح";
  }catch(error){
-  document.getElementById("rulesStatus").textContent =
-   "تعذر الحفظ في المتصفح";
+  document.getElementById("rulesStatus").textContent = "تعذر الحفظ في المتصفح";
  }
 }
 
 function loadRules(){
  try{
   const saved = localStorage.getItem("aiYoutubeRules");
-  if(!saved) return;
-
+  if(!saved)return;
   const rules = JSON.parse(saved);
-
   ruleFields.forEach(id=>{
    document.getElementById(id).value = rules[id] || "";
   });
@@ -249,8 +202,188 @@ function loadRules(){
 ruleFields.forEach(id=>{
  document.getElementById(id).addEventListener("input",saveRules);
 });
-
 loadRules();
+
+
+// ========================
+// مركز تخطيط الفيديوهات
+// ========================
+
+let currentDraft = null;
+
+function createDraft(){
+ const topic = document.getElementById("videoTopic").value.trim();
+ const style = document.getElementById("videoStyle").value;
+ const duration = document.getElementById("videoDuration").value;
+ const status = document.getElementById("draftStatus");
+
+ if(!topic){
+  status.textContent = "اكتب موضوع الفيديو أولاً.";
+  return;
+ }
+
+ const rules = JSON.parse(localStorage.getItem("aiYoutubeRules") || "{}");
+ const forbidden = (rules.forbidden || "").trim();
+
+ if(forbidden && topic.toLowerCase().includes(forbidden.toLowerCase())){
+  status.textContent = "راجع قوانين القناة: الموضوع قد يتعارض مع المحتوى الممنوع.";
+  return;
+ }
+
+ const title = topic.length > 65 ? topic.slice(0,65) + "..." : topic;
+
+ const script =
+`[الافتتاحية - هوك]
+
+تخيل إنك بتسمع عن ${topic} لأول مرة!
+يمكن تكون فاكر إن الموضوع بسيط، لكن وراه حكاية تستحق إننا نكتشفها.
+
+[بداية القصة]
+
+خلينا نرجع للبداية ونعرف الحكاية من أولها.
+كل شيء بدأ بفكرة أو مشكلة احتاجت إلى حل.
+ومع الوقت، بدأت التفاصيل تتغير وتتطور.
+
+[تطور الأحداث]
+
+في البداية كانت الأمور مختلفة تماماً عن اللي نعرفه النهارده.
+وبعدها ظهرت أفكار وتجارب جديدة ساعدت على التطور.
+وكل مرحلة كانت بتفتح الباب لمرحلة أكبر.
+
+[الجزء المشوق]
+
+لكن المفاجأة إن في تفاصيل كتير ممكن تكون ما تعرفهاش!
+وده بيخلينا نفهم إن الموضوع مش مجرد شيء بنشوفه كل يوم،
+لكن وراه قصة طويلة من التفكير والتجربة.
+
+[النهاية]
+
+وفي النهاية، عرفنا إزاي الموضوع بدأ وإزاي وصل للشكل اللي نعرفه.
+اكتب رأيك في التعليقات، وإيه الموضوع اللي تحب نكتشف حكايته بعد كده؟`;
+
+ currentDraft = {
+  id:Date.now(),
+  title,
+  topic,
+  style,
+  duration,
+  script,
+  state:"مسودة"
+ };
+
+ document.getElementById("draftTitle").value = title;
+ document.getElementById("draftScript").value = script;
+ document.getElementById("draftResult").hidden = false;
+ status.textContent = "تم إنشاء مسودة تجريبية. راجع النص وعدّله قبل الحفظ.";
+}
+
+function getSavedVideos(){
+ try{
+  return JSON.parse(localStorage.getItem("aiYoutubeVideos") || "[]");
+ }catch(error){
+  return [];
+ }
+}
+
+function saveDraft(){
+ if(!currentDraft)return;
+
+ currentDraft.title = document.getElementById("draftTitle").value.trim();
+ currentDraft.script = document.getElementById("draftScript").value;
+
+ if(!currentDraft.title){
+  alert("اكتب عنوان الفيديو");
+  return;
+ }
+
+ try{
+  const videos = getSavedVideos();
+  videos.unshift(currentDraft);
+  localStorage.setItem("aiYoutubeVideos",JSON.stringify(videos));
+
+  document.getElementById("draftStatus").textContent = "✓ تم حفظ المسودة على جهازك";
+  document.getElementById("draftResult").hidden = true;
+  document.getElementById("videoTopic").value = "";
+  currentDraft = null;
+  showVideos();
+ }catch(error){
+  document.getElementById("draftStatus").textContent = "تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.";
+ }
+}
+
+function showVideos(){
+ const list = document.getElementById("videoList");
+ const videos = getSavedVideos();
+ list.replaceChildren();
+
+ if(videos.length === 0){
+  const empty = document.createElement("p");
+  empty.className = "muted";
+  empty.textContent = "لا توجد فيديوهات محفوظة حتى الآن.";
+  list.appendChild(empty);
+  return;
+ }
+
+ videos.forEach(video=>{
+  const card = document.createElement("div");
+  card.className = "video-card";
+
+  const heading = document.createElement("h3");
+  heading.textContent = video.title;
+
+  const info = document.createElement("p");
+  info.className = "muted";
+  info.textContent = video.style + " • " + video.duration + " ثانية";
+
+  const tag = document.createElement("span");
+  tag.className = "tag";
+  tag.textContent = video.state;
+
+  const preview = document.createElement("button");
+  preview.className = "secondary";
+  preview.textContent = "عرض السيناريو";
+  preview.onclick = ()=>showScript(video.id);
+
+  const remove = document.createElement("button");
+  remove.className = "delete";
+  remove.textContent = "حذف المسودة";
+  remove.onclick = ()=>deleteVideo(video.id);
+
+  card.append(heading,info,tag,preview,remove);
+  list.appendChild(card);
+ });
+}
+
+function showScript(id){
+ const video = getSavedVideos().find(v=>v.id === id);
+ if(!video)return;
+
+ const box = document.createElement("div");
+ box.className = "video-card";
+
+ const heading = document.createElement("h3");
+ heading.textContent = video.title;
+
+ const script = document.createElement("pre");
+ script.textContent = video.script;
+
+ const close = document.createElement("button");
+ close.className = "secondary";
+ close.textContent = "إغلاق";
+ close.onclick = ()=>box.remove();
+
+ box.append(heading,script,close);
+ document.getElementById("videoList").prepend(box);
+}
+
+function deleteVideo(id){
+ if(!confirm("هل تريد حذف هذه المسودة؟"))return;
+ const videos = getSavedVideos().filter(v=>v.id !== id);
+ localStorage.setItem("aiYoutubeVideos",JSON.stringify(videos));
+ showVideos();
+}
+
+showVideos();
 
 
 // ========================
@@ -259,38 +392,26 @@ loadRules();
 
 function openCharacterDB(){
  return new Promise((resolve,reject)=>{
-
   const request = indexedDB.open("AIYouTubeDB",1);
 
   request.onupgradeneeded = ()=>{
    const db = request.result;
-
    if(!db.objectStoreNames.contains("images")){
     db.createObjectStore("images");
    }
   };
 
-  request.onsuccess = ()=>{
-   resolve(request.result);
-  };
-
-  request.onerror = ()=>{
-   reject(request.error);
-  };
-
+  request.onsuccess = ()=>resolve(request.result);
+  request.onerror = ()=>reject(request.error);
  });
 }
 
-
 // حفظ صورة
 async function saveImage(key,file){
-
  const db = await openCharacterDB();
 
  return new Promise((resolve,reject)=>{
-
   const transaction = db.transaction("images","readwrite");
-
   transaction.objectStore("images").put(file,key);
 
   transaction.oncomplete = ()=>{
@@ -302,25 +423,19 @@ async function saveImage(key,file){
    db.close();
    reject(transaction.error);
   };
-
  });
 }
 
-
 // تحميل صورة
 async function loadImage(key,previewId){
-
  const db = await openCharacterDB();
 
  return new Promise((resolve,reject)=>{
-
   const request = db.transaction("images")
    .objectStore("images").get(key);
 
   request.onsuccess = ()=>{
-
    if(request.result){
-
     const preview = document.getElementById(previewId);
 
     if(preview.dataset.url){
@@ -328,7 +443,6 @@ async function loadImage(key,previewId){
     }
 
     const url = URL.createObjectURL(request.result);
-
     preview.src = url;
     preview.dataset.url = url;
     preview.style.display = "block";
@@ -342,7 +456,6 @@ async function loadImage(key,previewId){
    db.close();
    reject(request.error);
   };
-
  });
 }
 
@@ -359,14 +472,11 @@ const imageFields = [
 ];
 
 imageFields.forEach(item=>{
-
  const input = document.getElementById(item.input);
 
  input.addEventListener("change",async function(){
-
   const file = this.files[0];
-
-  if(!file) return;
+  if(!file)return;
 
   if(!file.type.startsWith("image/")){
    alert("من فضلك اختر صورة صحيحة");
@@ -374,7 +484,6 @@ imageFields.forEach(item=>{
   }
 
   try{
-
    await saveImage(item.key,file);
 
    const preview = document.getElementById(item.preview);
@@ -384,12 +493,10 @@ imageFields.forEach(item=>{
    }
 
    const url = URL.createObjectURL(file);
-
    preview.src = url;
    preview.dataset.url = url;
    preview.style.display = "block";
 
-   // عند رفع شخصية جديدة نخفي المعاينة المعالجة القديمة
    if(item.key === "character"){
     const processed = document.getElementById("transparentPreview");
     processed.style.display = "none";
@@ -401,16 +508,10 @@ imageFields.forEach(item=>{
     "✓ تم حفظ الصورة بنجاح";
 
   }catch(error){
-
    console.error(error);
-
-   document.getElementById("imageStatus").textContent =
-    "تعذر حفظ الصورة";
-
+   document.getElementById("imageStatus").textContent = "تعذر حفظ الصورة";
   }
-
  });
-
 });
 
 
@@ -419,32 +520,21 @@ imageFields.forEach(item=>{
 // ========================
 
 async function showSavedImages(){
-
  try{
-
   for(const item of imageFields){
    await loadImage(item.key,item.preview);
   }
 
-  // الكود الثالث: استعادة الصورة بعد إزالة الخلفية
-  await loadImage(
-   "character-processed",
-   "transparentPreview"
-  );
+  await loadImage("character-processed","transparentPreview");
 
   const processed = document.getElementById("transparentPreview");
-
   if(processed.style.display === "block"){
    document.getElementById("bgStatus").textContent =
     "✓ تم استعادة صورة الشخصية المعالجة";
   }
-
  }catch(error){
-
   console.error("تعذر تحميل الصور",error);
-
  }
-
 }
 
 showSavedImages();
@@ -455,25 +545,21 @@ showSavedImages();
 // ========================
 
 async function removeWhiteBackground(){
-
  const status = document.getElementById("bgStatus");
  const button = document.getElementById("removeBgBtn");
 
  try{
-
   button.disabled = true;
   status.textContent = "جارٍ إزالة الخلفية...";
 
   const db = await openCharacterDB();
 
   const original = await new Promise((resolve,reject)=>{
-
    const request = db.transaction("images")
     .objectStore("images").get("character");
 
    request.onsuccess = ()=>resolve(request.result);
    request.onerror = ()=>reject(request.error);
-
   });
 
   db.close();
@@ -483,115 +569,80 @@ async function removeWhiteBackground(){
    return;
   }
 
-  // تجهيز الصورة
   const bitmap = await createImageBitmap(original);
-
-  const scale = Math.min(
-   1,
-   1200 / Math.max(bitmap.width,bitmap.height)
-  );
+  const scale = Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
 
   const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width*scale);
+  canvas.height = Math.round(bitmap.height*scale);
 
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-
-  const ctx = canvas.getContext("2d",{
-   willReadFrequently:true
-  });
-
+  const ctx = canvas.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
   bitmap.close();
 
-  const image = ctx.getImageData(
-   0,0,canvas.width,canvas.height
-  );
-
+  const image = ctx.getImageData(0,0,canvas.width,canvas.height);
   const pixels = image.data;
   const width = canvas.width;
   const height = canvas.height;
-  const total = width * height;
+  const total = width*height;
 
-  // تحديد اللون الأبيض
   function isWhite(i){
-
    const r = pixels[i*4];
    const g = pixels[i*4+1];
    const b = pixels[i*4+2];
 
-   return r >= 235 &&
-          g >= 235 &&
-          b >= 235 &&
-          Math.max(r,g,b)-Math.min(r,g,b) < 30;
+   return r>=235 && g>=235 && b>=235 &&
+    Math.max(r,g,b)-Math.min(r,g,b)<30;
   }
 
-  // تحديد المناطق البيضاء المتصلة بالحواف
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
-
   let start = 0;
   let end = 0;
 
   function add(index){
-
-   if(index < 0 || index >= total) return;
-   if(visited[index]) return;
-   if(!isWhite(index)) return;
-
+   if(index<0 || index>=total)return;
+   if(visited[index] || !isWhite(index))return;
    visited[index] = 1;
    queue[end++] = index;
   }
 
-  // الحواف العليا والسفلى
   for(let x=0;x<width;x++){
    add(x);
    add((height-1)*width+x);
   }
 
-  // الحواف اليمنى واليسرى
   for(let y=0;y<height;y++){
    add(y*width);
    add(y*width+width-1);
   }
 
-  // البحث عن الخلفية
-  while(start < end){
-
+  while(start<end){
    const index = queue[start++];
-
-   const x = index % width;
+   const x = index%width;
    const y = Math.floor(index/width);
 
-   if(x>0) add(index-1);
-   if(x<width-1) add(index+1);
-   if(y>0) add(index-width);
-   if(y<height-1) add(index+width);
+   if(x>0)add(index-1);
+   if(x<width-1)add(index+1);
+   if(y>0)add(index-width);
+   if(y<height-1)add(index+width);
   }
 
-  // جعل الخلفية شفافة
   for(let i=0;i<total;i++){
-
-   if(visited[i]){
-    pixels[i*4+3] = 0;
-   }
-
+   if(visited[i])pixels[i*4+3] = 0;
   }
 
   ctx.putImageData(image,0,0);
 
-  // حفظ الصورة الجديدة بصيغة PNG
   const result = await new Promise((resolve,reject)=>{
-
    canvas.toBlob(blob=>{
-    if(blob) resolve(blob);
+    if(blob)resolve(blob);
     else reject(new Error("تعذر تجهيز الصورة"));
    },"image/png");
-
   });
 
   await saveImage("character-processed",result);
 
-  // عرض الصورة بعد إزالة الخلفية
   const preview = document.getElementById("transparentPreview");
 
   if(preview.dataset.url){
@@ -599,7 +650,6 @@ async function removeWhiteBackground(){
   }
 
   const url = URL.createObjectURL(result);
-
   preview.src = url;
   preview.dataset.url = url;
   preview.style.display = "block";
@@ -607,19 +657,13 @@ async function removeWhiteBackground(){
   status.textContent = "✓ تمت إزالة الخلفية وحفظ الصورة!";
 
  }catch(error){
-
   console.error(error);
   status.textContent = "حدث خطأ أثناء معالجة الصورة";
-
  }finally{
-
   button.disabled = false;
-
  }
-
 }
 
 </script>
-
 </body>
 </html>
