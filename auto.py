@@ -7,6 +7,8 @@ UP = "https://www.googleapis.com/upload/youtube/v3/"
 HOURS = [12, 13, 15, 17, 19, 20, 21, 22, 23]
 # True: الشخصية تُرسم داخل المشهد وتمثّل الحدث. False: شخصية متحركة تشرح أمام الخلفية
 ACT = True
+# True: رسوم متحركة 2D (رأس ويدين منفصلين). False: صور الذكاء الاصطناعي
+PUPPET = True
 
 def http(url, data=None, headers=None, method=None):
     headers = {"User-Agent": "ai-youtube-bot", **(headers or {})}
@@ -151,8 +153,21 @@ def build_video(scripts, refs, sprite=None):
     short = sum(lengths) <= 150
     W, H = (720, 1280) if short else (1280, 720)
     parts = []
+    if PUPPET and short:
+        try:
+            import PIL
+        except ImportError:
+            subprocess.run("sudo apt-get install -y python3-pil libraqm0", shell=True, check=True)
+        import puppet
     for i, scene in enumerate(scripts):
         words = spoken(scene)
+        if PUPPET and short:
+            puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i)
+            run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", "-filter_complex", "[1:a]apad[a]", "-map", "0:v", "-map", "[a]",
+                "-t", f"{lengths[i]:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
+            parts.append(f"file 'p{i}.mp4'")
+            print("scene", i + 1, "done")
+            continue
         # مع الشخصية المقصوصة: خلفية فقط ثم نحرك الشخصية فوقها
         img = ai({"action": "generate-image", "prompt": ("2D cartoon scene: " + scene)[:1800],
                   "scene": visual(scene)[:1500], "references": [] if sprite else refs, "background": bool(sprite)})
@@ -237,6 +252,10 @@ def main():
         sprite = "sprite.png"
         save(cfg["sprite"], sprite)
     short = build_video(scenes_of(script), cfg["references"], sprite)
+    if PUPPET and short:
+        # الصورة المصغرة من أول مشهد متحرك
+        run("-ss", "1", "-i", "p0.mp4", "-frames:v", "1", "-f", "image2", "-c:v", "png", "s0.img")
+        sprite = None
 
     meta = ai({"action": "metadata", "script": script, "tags": sorted(set(re.findall(r"#\w+", " ".join(trending))))[:15]})["text"].strip().split("\n")
     title = re.sub(r"[*#<>{}\\]|العنوان\s*:", "", meta[0]).strip()[:100] or topic[:100]
