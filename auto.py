@@ -5,6 +5,8 @@ WORKER = "https://ai-youtube.mohamedail656t.workers.dev/"
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
 HOURS = [12, 13, 15, 17, 19, 20, 21, 22, 23]
+# True: الشخصية تُرسم داخل المشهد وتمثّل الحدث. False: شخصية متحركة تشرح أمام الخلفية
+ACT = True
 
 def http(url, data=None, headers=None, method=None):
     headers = {"User-Agent": "ai-youtube-bot", **(headers or {})}
@@ -153,7 +155,7 @@ def build_video(scripts, refs, sprite=None):
         words = spoken(scene)
         # مع الشخصية المقصوصة: خلفية فقط ثم نحرك الشخصية فوقها
         img = ai({"action": "generate-image", "prompt": ("2D cartoon scene: " + scene)[:1800],
-                  "scene": (visual(scene) if sprite else scene)[:1500], "references": [] if sprite else refs, "background": bool(sprite)})
+                  "scene": visual(scene)[:1500], "references": [] if sprite else refs, "background": bool(sprite)})
         save(img["image"], f"s{i}.img")
         length = lengths[i]
         w = words.split()
@@ -231,7 +233,7 @@ def main():
     if not script:
         raise SystemExit("لا يوجد سيناريو اجتاز القوانين، لن يُنشر شيء.")
     sprite = None
-    if cfg.get("sprite"):
+    if cfg.get("sprite") and not ACT:
         sprite = "sprite.png"
         save(cfg["sprite"], sprite)
     short = build_video(scenes_of(script), cfg["references"], sprite)
