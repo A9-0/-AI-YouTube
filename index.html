@@ -1488,6 +1488,31 @@ getElement("ytDate").value="";
 say("✓ تم الرفع، وسيُنشر يوم "+new Date(date).toLocaleString("ar-EG",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"})+". يمكنك مراجعته قبلها في YouTube Studio."+thumbNote);
 }catch(e){say(e.message);}
 }
+// الصوت: طلب كل 21 ثانية (حد الخطة المجانية 3 في الدقيقة) مع إعادة المحاولة والحفظ
+let lastTTS=0;
+async function getVoice(text,n){
+const key="tts-"+text;
+try{const saved=await readImage(key);if(saved)return saved;}catch(e){}
+for(let attempt=1;;attempt++){
+const wait=lastTTS+21000-Date.now();
+if(wait>0){say("4/6 انتظار "+Math.ceil(wait/1000)+" ثانية قبل صوت المشهد "+n);await new Promise(r=>setTimeout(r,wait));}
+lastTTS=Date.now();
+try{
+say("4/6 صوت المشهد "+n);
+const d=await sendToAI({action:"tts",text});
+const blob=await (await fetch(d.audio)).blob();
+try{await saveImage(key,blob);}catch(e){}
+return blob;
+}catch(e){
+const quota=/quota|429|rate.?limit/i.test(e.message);
+if(!quota||/per.?day|daily/i.test(e.message)||attempt>=4)throw e;
+const m=e.message.match(/retry in ([\d.]+)s/i);
+const seconds=Math.ceil(m?Number(m[1]):30)+2;
+say("حد الطلبات، إعادة المحاولة بعد "+seconds+" ثانية...");
+await new Promise(r=>setTimeout(r,seconds*1000));
+}
+}
+}
 async function autoPilot(){
 const button=getElement("autoBtn");
 button.disabled=true;
@@ -1514,8 +1539,7 @@ showVideos();
 voices=[];
 for(let i=0;i<scenes.length;i++){
 say("4/6 صوت المشهد "+(i+1)+" من "+scenes.length);
-const d=await sendToAI({action:"tts",text:spoken(scenes[i].text).slice(0,1500)});
-voices[i]=await (await fetch(d.audio)).blob();
+voices[i]=await getVoice(spoken(scenes[i].text).slice(0,1500),i+1);
 }
 say("5/6 تجميع الفيديو...");
 finalVideo=null;
