@@ -1,0 +1,20 @@
+name: AI YouTube Auto
+on:
+  schedule:
+    - cron: "0 4 * * *"
+    - cron: "30 */6 * * *"
+  workflow_dispatch:
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'comments' || '' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
