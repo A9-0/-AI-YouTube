@@ -1,9 +1,12 @@
 name: AI YouTube Auto
 on:
   schedule:
-    - cron: "0 4 * * *"
+    - cron: "0 4,7,10,13 * * *"
     - cron: "30 */6 * * *"
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency: auto
 jobs:
   video:
     runs-on: ubuntu-latest
@@ -13,8 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'comments' || '' }}
+      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - name: save stats and history
+        if: always()
+        run: |
+          git config user.name bot && git config user.email bot@users.noreply.github.com
+          for f in stats.json history.json; do [ -f $f ] && git add $f; done
+          git diff --cached --quiet || (git commit -m "update data" && git pull --rebase && git push)
