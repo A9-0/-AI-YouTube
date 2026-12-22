@@ -1,0 +1,62 @@
+name: stats
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+permissions:
+  contents: write
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ID: ${{ secrets.YT_CLIENT_ID }}
+          SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          node <<'EOF'
+          const fs = require("fs");
+          (async () => {
+            const t = await (await fetch("https://oauth2.googleapis.com/token", {
+              method: "POST",
+              body: new URLSearchParams({
+                client_id: process.env.ID,
+                client_secret: process.env.SECRET,
+                refresh_token: process.env.REFRESH,
+                grant_type: "refresh_token"
+              })
+            })).json();
+            if (!t.access_token) throw new Error(t.error + " " + t.error_description);
+            const get = async path => {
+              const r = await fetch("https://www.googleapis.com/youtube/v3/" + path,
+                { headers: { Authorization: "Bearer " + t.access_token } });
+              const d = await r.json();
+              if (!r.ok) throw new Error(d.error.message);
+              return d;
+            };
+            const ch = (await get("channels?part=statistics,contentDetails&mine=true")).items[0];
+            let top = [];
+            if (Number(ch.statistics.videoCount) > 0) {
+              const list = ch.contentDetails.relatedPlaylists.uploads;
+              const items = (await get("playlistItems?part=contentDetails&maxResults=50&playlistId=" + list)).items;
+              const ids = items.map(x => x.contentDetails.videoId).join(",");
+              top = (await get("videos?part=snippet,statistics&id=" + ids)).items
+                .map(v => ({ title: v.snippet.title, views: Number(v.statistics.viewCount || 0) }))
+                .sort((a, b) => b.views - a.views).slice(0, 5);
+            }
+            fs.writeFileSync("stats.json", JSON.stringify({
+              subscribers: ch.statistics.subscriberCount,
+              views: ch.statistics.viewCount,
+              videos: ch.statistics.videoCount,
+              top,
+              updated: new Date().toLocaleString("ar-EG", { timeZone: "Africa/Cairo" })
+            }));
+          })().catch(e => { console.error(e.message); process.exit(1); });
+          EOF
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add stats.json
+          git diff --cached --quiet || git commit -m "update stats"
+          git push
