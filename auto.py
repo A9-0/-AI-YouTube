@@ -1,10 +1,10 @@
-import base64, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import array, base64, difflib, io, wave, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 WORKER = "https://ai-youtube.mohamedail656t.workers.dev/"
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
-HOURS = [13, 17, 20, 22]
+HOURS = [12, 13, 15, 17, 19, 20, 21, 22, 23]
 
 def http(url, data=None, headers=None, method=None):
     headers = {"User-Agent": "ai-youtube-bot", **(headers or {})}
@@ -57,8 +57,7 @@ def per_day(v):
     return int(v.get("statistics", {}).get("viewCount", 0)) / max(1, age)
 
 def next_slot(videos):
-    stats = {h: [0, 0, 0.0] for h in HOURS}  # used, public, views per day
-    taken = set()
+    taken, stats = {}, {h: [] for h in HOURS}
     for v in videos:
         st = v["status"]
         public = st["privacyStatus"] == "public"
@@ -66,22 +65,23 @@ def next_slot(videos):
         if not when:
             continue
         t = parse_time(when)
-        taken.add(t.date())
-        s = stats[min(HOURS, key=lambda h: abs(h - t.hour))]
-        s[0] += 1
+        taken.setdefault(t.date(), set()).add(t.hour)
         if public:
-            s[1] += 1
-            s[2] += per_day(v)
-    if any(s[0] < 2 for s in stats.values()) or len(videos) % 4 == 0:
-        hour = min(HOURS, key=lambda h: stats[h][0])
-    else:
-        hour = max(HOURS, key=lambda h: stats[h][2] / max(1, stats[h][1]))
+            stats[min(HOURS, key=lambda h: abs(h - t.hour))].append(per_day(v))
+    # الساعات غير المجربة أولاً، ثم الأعلى مشاهدة، مع تجربة ساعة أخرى أحياناً
+    order = sorted(HOURS, key=lambda h: (len(stats[h]) >= 2, -sum(stats[h]) / max(1, len(stats[h]))))
+    if len(videos) % 5 == 0:
+        order.sort(key=lambda h: len(stats[h]))
     now = datetime.now().astimezone()
     day = 0
     while True:
-        t = (now + timedelta(days=day)).replace(hour=hour, minute=0, second=0, microsecond=0)
-        if t - now > timedelta(hours=2) and t.date() not in taken:
-            return t
+        date = (now + timedelta(days=day)).date()
+        used = taken.get(date, set())
+        if len(used) < 4:
+            for hour in order:
+                t = (now + timedelta(days=day)).replace(hour=hour, minute=0, second=0, microsecond=0)
+                if t - now > timedelta(hours=2) and all(abs(hour - u) >= 2 for u in used):
+                    return t
         day += 1
 
 def scenes_of(script):
@@ -106,11 +106,11 @@ def save(data_url, path):
 def run(*args):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True)
 
-def ass(path, lines, size, margin):
+def ass(path, lines, size, margin, W=1280, H=720):
     def ts(t):
         return f"{int(t//3600)}:{int(t%3600//60):02}:{t%60:05.2f}"
     with open(path, "w", encoding="utf-8") as f:
-        f.write("[Script Info]\nPlayResX: 1280\nPlayResY: 720\n[V4+ Styles]\n"
+        f.write(f"[Script Info]\nPlayResX: {W}\nPlayResY: {H}\n[V4+ Styles]\n"
                 "Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,Bold,Outline,Alignment,MarginL,MarginR,MarginV,Encoding\n"
                 f"Style: D,Noto Naskh Arabic,{size},&H00FFFFFF,&H00000000,1,4,2,60,60,{margin},-1\n"
                 "[Events]\nFormat: Start,End,Style,Text\n")
@@ -121,7 +121,33 @@ def visual(text):
     m = re.search(r"(?:الوصف البصري|وصف بصري)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الكلام|التعليق)|$)", text)
     return (m.group(1) if m else text).replace("*", "").strip()
 
+def voices(texts):
+    # طلب صوت واحد للفيديو كله (الحد المجاني قليل)، ثم نقسمه عند أهدأ نقطة
+    raw = base64.b64decode(ai({"action": "tts", "text": "\n\n".join(texts)})["audio"].split(",", 1)[1])
+    if raw[:4] == b"RIFF":
+        with wave.open(io.BytesIO(raw)) as f:
+            rate, raw = f.getframerate(), f.readframes(f.getnframes())
+    else:
+        rate = 24000
+    pcm = array.array("h", raw[:len(raw) // 2 * 2])
+    total, done, cuts, win = sum(map(len, texts)), 0, [0], rate // 10
+    for t in texts[:-1]:
+        done += len(t)
+        guess = len(pcm) * done // total
+        lo, hi = max(cuts[-1] + rate, guess - 2 * rate), min(len(pcm) - win, guess + 2 * rate)
+        cuts.append(min(range(lo, hi, win // 2), key=lambda k: sum(map(abs, pcm[k:k + win])), default=guess) + win // 2)
+    cuts.append(len(pcm))
+    for i, (x, y) in enumerate(zip(cuts, cuts[1:])):
+        with wave.open(f"s{i}.wav", "wb") as f:
+            f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes(pcm[x:y].tobytes())
+    return [(y - x) / rate for x, y in zip(cuts, cuts[1:])]
+
 def build_video(scripts, refs, sprite=None):
+    lengths = [x + 0.5 for x in voices([spoken(s) for s in scripts])]
+    pad = max(0, 60 - sum(lengths)) / len(lengths)
+    lengths = [x + pad for x in lengths]
+    short = sum(lengths) <= 150
+    W, H = (720, 1280) if short else (1280, 720)
     parts = []
     for i, scene in enumerate(scripts):
         words = spoken(scene)
@@ -129,23 +155,23 @@ def build_video(scripts, refs, sprite=None):
         img = ai({"action": "generate-image", "prompt": ("2D cartoon scene: " + scene)[:1800],
                   "scene": (visual(scene) if sprite else scene)[:1500], "references": [] if sprite else refs, "background": bool(sprite)})
         save(img["image"], f"s{i}.img")
-        save(ai({"action": "tts", "text": words[:1500]})["audio"], f"s{i}.wav")
-        length = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f"s{i}.wav"])) + 0.5
+        length = lengths[i]
         w = words.split()
         chunks = [" ".join(w[k:k+8]) for k in range(0, len(w), 8)]
         step = length / max(1, len(chunks))
-        ass(f"s{i}.ass", [(k*step, (k+1)*step, c) for k, c in enumerate(chunks)], 46, 40)
+        ass(f"s{i}.ass", [(k*step, (k+1)*step, c) for k, c in enumerate(chunks)], 46, 220 if short else 40, W, H)
         frames = int(length * 30) + 1
-        zoom = (f"[0:v]scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,"
-                f"zoompan=z='1+0.1*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1280x720:fps=30")
+        zoom = (f"[0:v]scale={W*2}:{H*2}:force_original_aspect_ratio=increase,crop={W*2}:{H*2},"
+                f"zoompan=z='1+0.1*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps=30")
         inputs = ["-i", f"s{i}.img"]
         if sprite:
             inputs += ["-loop", "1", "-framerate", "30", "-i", sprite]
             side = "80" if i % 2 == 0 else "W-w-80"
             start = "-w" if i % 2 == 0 else "W"
             zoom += (f"[bg];[1:v]format=rgba,scale=-2:540,pad=iw+40:ih+40:20:20:color=black@0,"
-                     f"rotate='0.03*sin(2*PI*t*1.1)':c=none[c];[bg][c]overlay="
-                     f"x='if(lt(t,0.7),{start}+({side}-({start}))*t/0.7,{side})':y='H-h+30-16*abs(sin(2*PI*t*1.6))'")
+                     f"rotate='0.04*sin(2*PI*t*1.1)':c=none,"
+                     f"scale=w=iw:h='trunc(ih*(1+0.025*sin(2*PI*t*3))/2)*2':eval=frame[c];[bg][c]overlay="
+                     f"x='if(lt(t,0.7),{start}+({side}-({start}))*t/0.7,{side})':y='H-h+30-if(lt(t,0.7),60,18)*abs(sin(2*PI*t*1.6))'")
         run(*inputs, "-i", f"s{i}.wav", "-filter_complex",
             f"{zoom},subtitles=s{i}.ass,format=yuv420p[v];[{2 if sprite else 1}:a]apad[a]",
             "-map", "[v]", "-map", "[a]", "-t", f"{length:.2f}", "-c:v", "libx264", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
@@ -153,36 +179,28 @@ def build_video(scripts, refs, sprite=None):
         print("scene", i + 1, "done")
     open("list.txt", "w").write("\n".join(parts))
     run("-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "video.mp4")
+    return short
 
-def reply_comments():
-    me = get("channels?part=id&mine=true")["items"][0]["id"]
-    threads = get("commentThreads?part=snippet&order=time&maxResults=50&allThreadsRelatedToChannelId=" + me)["items"]
-    sent = 0
-    for t in threads:
-        top = t["snippet"]["topLevelComment"]
-        c = top["snippet"]
-        age = datetime.now(timezone.utc) - parse_time(c["publishedAt"])
-        if t["snippet"]["totalReplyCount"] or c.get("authorChannelId", {}).get("value") == me or age > timedelta(days=1):
-            continue
-        try:
-            title = get("videos?part=snippet&id=" + t["snippet"]["videoId"])["items"][0]["snippet"]["title"]
-            text = ai({"action": "reply", "title": title, "comment": c["textDisplay"]})["text"]
-            if "SKIP" in text.upper() or "http" in text:
-                continue
-            http(YT + "comments?part=snippet", json.dumps({"snippet": {"parentId": top["id"], "textOriginal": text[:500]}}).encode(),
-                 {**AUTH, "Content-Type": "application/json"})
-            sent += 1
-        except Exception as e:
-            print("reply failed:", e)
-        if sent >= 10:
-            break
-    print("replies:", sent)
+def load(path, default):
+    return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else default
+
+def write_stats():
+    s = get("channels?part=statistics&mine=true")["items"][0]["statistics"]
+    top = sorted(channel_videos(), key=per_day, reverse=True)[:5]
+    json.dump({"subscribers": s.get("subscriberCount", 0), "views": s.get("viewCount", 0), "videos": s.get("videoCount", 0),
+               "top": [{"title": v["snippet"]["title"], "views": v["statistics"].get("viewCount", 0)} for v in top],
+               "updated": datetime.now().strftime("%Y-%m-%d %H:%M")}, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
+
+def repeated(topic, old):
+    return any(difflib.SequenceMatcher(None, topic, o).ratio() > 0.6 for o in old)
 
 def main():
     global AUTH
     AUTH = {"Authorization": "Bearer " + token()}
-    if "comments" in sys.argv:
-        return reply_comments()
+    write_stats()
+    if "stats" in sys.argv:
+        return
+    history = load("history.json", [])
     cfg = json.load(open("settings.json", encoding="utf-8"))
     r = cfg["rules"]
     rules = f"المسموح: {r.get('allowed','')} | الممنوع: {r.get('forbidden','')} | قواعد: {r.get('extra','')}"
@@ -200,12 +218,12 @@ def main():
         trending = [x["snippet"]["title"] for x in get(f"search?part=snippet&type=video&order=viewCount&maxResults=15&relevanceLanguage=ar&q={q}&publishedAfter={after}")["items"]]
     except Exception as e:
         print("trending skipped:", e)
-    ideas = ai({"action": "ideas", "rules": rules, "old": [v["snippet"]["title"] for v in videos][:30],
+    ideas = ai({"action": "ideas", "rules": rules, "old": (history + [v["snippet"]["title"] for v in videos])[-60:],
                 "best": ranked[:5], "weak": ranked[-3:] if len(ranked) > 7 else [], "trending": trending})["text"]
     ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
     script = None
-    for topic in [x for x in ideas if x and not any(b.lower() in x.lower() for b in banned)][:3]:
-        draft = ai({"topic": topic, "style": cfg["style"], "duration": cfg["duration"], "rules": rules})["script"]
+    for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
+        draft = ai({"topic": topic, "style": cfg["style"], "duration": 240 if len(history) // 2 % 4 == 3 else 110, "rules": rules})["script"]
         if ai({"action": "review", "rules": rules, "script": draft})["pass"]:
             script = draft
             break
@@ -216,9 +234,9 @@ def main():
     if cfg.get("sprite"):
         sprite = "sprite.png"
         save(cfg["sprite"], sprite)
-    build_video(scenes_of(script), cfg["references"], sprite)
+    short = build_video(scenes_of(script), cfg["references"], sprite)
 
-    meta = ai({"action": "metadata", "script": script})["text"].strip().split("\n")
+    meta = ai({"action": "metadata", "script": script, "tags": sorted(set(re.findall(r"#\w+", " ".join(trending))))[:15]})["text"].strip().split("\n")
     title = re.sub(r"[*#<>{}\\]|العنوان\s*:", "", meta[0]).strip()[:100] or topic[:100]
     desc = "\n".join(meta[1:]).replace("<", "").replace(">", "").strip()[:4500]
     ass("t.ass", [(0, 5, title)], 80, 60)
@@ -237,6 +255,7 @@ def main():
     out, _ = http(headers["Location"], open("video.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
     vid = json.loads(out)["id"]
     print("uploaded", vid, "publishes at", when)
+    json.dump(history + [topic, title], open("history.json", "w", encoding="utf-8"), ensure_ascii=False)
     try:
         http(UP + "thumbnails/set?uploadType=media&videoId=" + vid, open("thumb.jpg", "rb").read(), {**AUTH, "Content-Type": "image/jpeg"})
     except Exception as e:
