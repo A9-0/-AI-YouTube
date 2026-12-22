@@ -198,6 +198,8 @@ hr{border:0;border-top:1px solid #34425c;margin:20px 0}
 <div class="card" id="studio">
 <h2>🎬 استوديو القناة</h2>
 <p class="muted">افتح سيناريو له صور مشاهد، ثم نفّذ بالترتيب.</p>
+<button class="success" id="autoBtn" onclick="autoPilot()">🤖 اعمل فيديو كامل تلقائياً</button>
+<p class="muted">من الفكرة حتى الرفع. اترك الصفحة مفتوحة وظاهرة.</p>
 <button onclick="getIdeas()">💡 اقترح أفكار فيديوهات</button>
 <div id="ideasList"></div>
 <hr>
@@ -1373,13 +1375,13 @@ error_callback:e=>reject(new Error(e.type))
 }).requestAccessToken();
 });
 }
-async function uploadVideo(){
+async function uploadVideo(auto){
 if(!finalVideo)return say("جمّع الفيديو أولاً.");
 const title=getElement("ytTitle").value.trim();
 if(!title)return say("اكتب العنوان أولاً.");
-if(!confirm("رفع الفيديو إلى قناتك؟"))return;
+if(!auto&&!confirm("رفع الفيديو إلى قناتك؟"))return;
 try{
-const token=await googleToken(),date=getElement("ytDate").value;
+const token=auto||await googleToken(),date=getElement("ytDate").value;
 const status={privacyStatus:"private",selfDeclaredMadeForKids:getElement("ytKids").checked,containsSyntheticMedia:true};
 if(date)status.publishAt=new Date(date).toISOString();
 say("جارٍ الرفع...");
@@ -1392,6 +1394,49 @@ const res=await fetch(init.headers.get("Location"),{method:"PUT",headers:{"Conte
 if(!res.ok)throw new Error("فشل رفع الملف ("+res.status+")");
 say("✓ تم الرفع كفيديو خاص. راجعه في YouTube Studio.");
 }catch(e){say(e.message);}
+}
+async function autoPilot(){
+const button=getElement("autoBtn");
+button.disabled=true;
+try{
+// طلب إذن يوتيوب أولاً لأن نافذة جوجل تحتاج ضغطة مباشرة
+const token=getElement("ytClient").value.trim()?await googleToken():null;
+let topic=getElement("videoTopic").value.trim();
+if(!topic){
+say("1/6 اختيار الفكرة...");
+const rules=Object.values(safeParse(localStorage.getItem(RULE_KEY),{})).join(" | ");
+const d=await sendToAI({action:"ideas",rules,old:getVideos().map(v=>v.topic).slice(0,15)});
+topic=d.text.split("\n").map(x=>x.replace(/^[\d\-.*\s)]+/,"").trim()).find(Boolean);
+getElement("videoTopic").value=topic;
+}
+say("2/6 كتابة السيناريو...");
+const before=currentDraft;
+await createDraft();
+if(!currentDraft||currentDraft===before)throw new Error("لم يُكتب السيناريو. راجع رسالة قسم الإنشاء.");
+say("3/6 رسم المشاهد...");
+await convertToScenes();
+const scenes=currentDraft.scenes||[];
+if(!scenes.length||scenes.some(x=>!x.imageKey))throw new Error("فشلت بعض الصور. راجع قسم المشاهد.");
+saveVideos([currentDraft,...getVideos().filter(v=>v.id!==currentDraft.id)]);
+showVideos();
+voices=[];
+for(let i=0;i<scenes.length;i++){
+say("4/6 صوت المشهد "+(i+1)+" من "+scenes.length);
+const d=await sendToAI({action:"tts",text:spoken(scenes[i].text).slice(0,1500)});
+voices[i]=await (await fetch(d.audio)).blob();
+}
+say("5/6 تجميع الفيديو...");
+finalVideo=null;
+await makeVideo();
+if(!finalVideo)throw new Error("لم يكتمل تجميع الفيديو.");
+getElement("ytTitle").value="";
+await makeMeta();
+if(!getElement("ytTitle").value)throw new Error("لم يُكتب العنوان.");
+if(token){say("6/6 الرفع...");await uploadVideo(token);}
+else say("✓ الفيديو جاهز. أضف Client ID ليتم رفعه تلقائياً.");
+getElement("videoTopic").value="";
+}catch(e){say("توقف: "+e.message);}
+finally{button.disabled=false;}
 }
 async function channelStats(){
 try{
