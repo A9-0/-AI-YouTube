@@ -192,7 +192,38 @@ hr{border:0;border-top:1px solid #34425c;margin:20px 0}
 <h2>📤 ربط قناة يوتيوب</h2>
 <p>لم يتم ربط القناة بعد.</p>
 <p class="muted">سيتم إعداد الربط الرسمي والآمن لاحقاً. لا تضع كلمة مرور حسابك أو مفاتيح سرية هنا.</p>
-<button onclick="alert('ربط يوتيوب لم يتم تفعيله بعد')">إعداد الربط</button>
+<button onclick="getElement('studio').scrollIntoView()">إعداد الربط</button>
+</div>
+
+<div class="card" id="studio">
+<h2>🎬 استوديو القناة</h2>
+<p class="muted">افتح سيناريو له صور مشاهد، ثم نفّذ بالترتيب.</p>
+<button onclick="getIdeas()">💡 اقترح أفكار فيديوهات</button>
+<div id="ideasList"></div>
+<hr>
+<h3>🎙️ صوت المشاهد</h3>
+<button class="secondary" onclick="loadVoice()">تجهيز المشاهد للتسجيل</button>
+<div id="voiceList"></div>
+<hr>
+<h3>🎞️ الفيديو</h3>
+<button onclick="makeVideo()">تجميع الفيديو</button>
+<canvas id="videoCanvas" width="1280" height="720" style="width:100%;border-radius:8px"></canvas>
+<a id="videoLink" download hidden>تنزيل الفيديو</a>
+<hr>
+<h3>📝 العنوان والوصف والصورة المصغرة</h3>
+<button onclick="makeMeta()">إنشاء</button>
+<input id="ytTitle" placeholder="العنوان">
+<textarea id="ytDesc" placeholder="الوصف" style="min-height:120px"></textarea>
+<canvas id="thumbCanvas" width="1280" height="720" style="width:100%"></canvas>
+<hr>
+<h3>📤 النشر على يوتيوب</h3>
+<input id="ytClient" placeholder="Google OAuth Client ID" dir="ltr">
+<label>موعد النشر (اختياري)</label>
+<input type="datetime-local" id="ytDate">
+<label><input type="checkbox" id="ytKids" style="width:auto"> المحتوى موجه للأطفال</label>
+<button onclick="uploadVideo()">رفع الفيديو</button>
+<button class="secondary" onclick="channelStats()">أداء القناة</button>
+<p id="studioStatus" class="message"></p>
 </div>
 
 </main>
@@ -1199,5 +1230,180 @@ showSavedImages();
 testConnection();
 
 </script>
+
+<script>
+// استوديو القناة
+let voices=[],finalVideo=null;
+const say=m=>showMessage("studioStatus",m);
+function studioScenes(){
+const list=(currentDraft&&currentDraft.scenes||[]).filter(s=>s.imageKey);
+if(!list.length)say("أنشئ السيناريو وصور المشاهد أولاً (أو اضغط تعديل على فيديو محفوظ).");
+return list;
+}
+function spoken(text){
+const m=text.match(/(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات)|$)/);
+return (m?m[1]:text).replace(/[*#"«»]/g,"").replace(/\s+/g," ").trim();
+}
+async function getIdeas(){
+try{
+say("جارٍ التفكير...");
+const rules=Object.values(safeParse(localStorage.getItem(RULE_KEY),{})).join(" | ");
+const d=await sendToAI({action:"ideas",rules,old:getVideos().map(v=>v.topic).slice(0,15)});
+const box=getElement("ideasList");box.replaceChildren();
+d.text.split("\n").map(x=>x.replace(/^[\d\-.*\s)]+/,"").trim()).filter(Boolean).forEach(idea=>{
+const b=document.createElement("button");b.className="secondary";b.textContent=idea;
+b.onclick=()=>{getElement("videoTopic").value=idea;getElement("videoTopic").scrollIntoView();};
+box.appendChild(b);
+});
+say("اختر فكرة.");
+}catch(e){say(e.message);}
+}
+function getVideos(){return safeParse(localStorage.getItem(VIDEO_KEY),[]);}
+function loadVoice(){
+const box=getElement("voiceList");box.replaceChildren();voices=[];
+studioScenes().forEach((s,i)=>{
+const p=document.createElement("p");p.textContent=(i+1)+". "+spoken(s.text);
+const b=document.createElement("button");b.className="secondary";b.textContent="🎙️ سجّل";
+const a=document.createElement("audio");a.controls=true;a.hidden=true;
+const f=document.createElement("input");f.type="file";f.accept="audio/*";
+const use=blob=>{voices[i]=blob;a.src=URL.createObjectURL(blob);a.hidden=false;};
+f.onchange=()=>f.files[0]&&use(f.files[0]);
+let rec=null;
+b.onclick=async()=>{
+if(rec){rec.stop();rec=null;b.textContent="🎙️ أعد التسجيل";return;}
+try{
+const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+const parts=[];rec=new MediaRecorder(stream);
+const mine=rec;
+mine.ondataavailable=e=>parts.push(e.data);
+mine.onstop=()=>{stream.getTracks().forEach(t=>t.stop());use(new Blob(parts,{type:mine.mimeType}));};
+mine.start();b.textContent="⏹️ إيقاف";
+}catch(e){say("تعذر تشغيل الميكروفون: "+e.message);}
+};
+box.append(p,b,f,a);
+});
+}
+function wrap(ctx,text,max){
+const lines=[];let line="";
+text.split(" ").forEach(w=>{
+if(line&&ctx.measureText(line+" "+w).width>max){lines.push(line);line=w;}else line=line?line+" "+w:w;
+});
+if(line)lines.push(line);
+return lines;
+}
+function cover(ctx,img,zoom,pan){
+const s=Math.max(1280/img.width,720/img.height)*zoom,w=img.width*s,h=img.height*s;
+ctx.drawImage(img,(1280-w)*pan,(720-h)/2,w,h);
+}
+function caption(ctx,text,size,y){
+ctx.font="bold "+size+"px sans-serif";ctx.textAlign="center";ctx.direction="rtl";
+ctx.lineWidth=size/6;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
+wrap(ctx,text,1150).forEach((l,i)=>{ctx.strokeText(l,640,y+i*size*1.3);ctx.fillText(l,640,y+i*size*1.3);});
+}
+async function sceneImage(s){
+const img=new Image();img.src=await getStoredImageURL(s.imageKey);await img.decode();return img;
+}
+async function makeVideo(){
+const scenes=studioScenes();if(!scenes.length)return;
+const canvas=getElement("videoCanvas"),ctx=canvas.getContext("2d");
+let audio;
+try{
+audio=new AudioContext();await audio.resume();
+const out=audio.createMediaStreamDestination();
+const buffers=[];
+for(let i=0;i<scenes.length;i++)buffers.push(voices[i]?await audio.decodeAudioData(await voices[i].arrayBuffer()):null);
+const images=[];for(const s of scenes)images.push(await sceneImage(s));
+const stream=canvas.captureStream(30);
+if(buffers.some(Boolean))stream.addTrack(out.stream.getAudioTracks()[0]);
+const type=["video/mp4","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6}),parts=[];
+rec.ondataavailable=e=>parts.push(e.data);
+const done=new Promise(r=>rec.onstop=r);
+rec.start();
+for(let i=0;i<scenes.length;i++){
+say("جارٍ تسجيل المشهد "+(i+1)+" من "+scenes.length+". لا تغلق الصفحة أو تغيّر التبويب.");
+const buf=buffers[i],length=buf?buf.duration+0.5:12;
+if(buf){const src=audio.createBufferSource();src.buffer=buf;src.connect(out);src.start();}
+ctx.font="bold 40px sans-serif";
+const words=spoken(scenes[i].text).split(" "),chunks=[];
+while(words.length)chunks.push(words.splice(0,9).join(" "));
+const start=performance.now();
+await new Promise(resolve=>{
+(function frame(){
+const t=Math.min(1,(performance.now()-start)/1000/length);
+cover(ctx,images[i],1.05+0.1*t,i%2?t:1-t);
+caption(ctx,chunks[Math.min(chunks.length-1,Math.floor(t*chunks.length))]||"",40,630);
+t<1?requestAnimationFrame(frame):resolve();
+})();
+});
+}
+rec.stop();await done;
+finalVideo=new Blob(parts,{type});
+const link=getElement("videoLink");
+link.href=URL.createObjectURL(finalVideo);link.download="video."+type.split("/")[1];link.hidden=false;
+say("✓ الفيديو جاهز.");
+}catch(e){say("تعذر تجميع الفيديو: "+e.message);}
+finally{if(audio)audio.close();}
+}
+async function makeMeta(){
+const scenes=studioScenes();if(!scenes.length)return;
+try{
+say("جارٍ الكتابة...");
+const d=await sendToAI({action:"metadata",script:getElement("draftScript").value.slice(0,5000)});
+const [title,...rest]=d.text.trim().split("\n");
+getElement("ytTitle").value=title.replace(/^[#*\s]*(العنوان\s*:)?\s*|\*+$/g,"").slice(0,100);
+getElement("ytDesc").value=rest.join("\n").trim();
+const ctx=getElement("thumbCanvas").getContext("2d");
+cover(ctx,await sceneImage(scenes[0]),1,0.5);
+caption(ctx,getElement("ytTitle").value,80,520);
+say("✓ جاهز. راجع النص. اضغط مطولاً على الصورة المصغرة لحفظها.");
+}catch(e){say(e.message);}
+}
+getElement("ytClient").value=localStorage.getItem("ytClient")||"";
+function googleToken(){
+const id=getElement("ytClient").value.trim();
+if(!id||!window.google)return Promise.reject(new Error("اكتب Client ID وتأكد من اتصال الإنترنت."));
+localStorage.setItem("ytClient",id);
+return new Promise((resolve,reject)=>{
+google.accounts.oauth2.initTokenClient({
+client_id:id,
+scope:"https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
+callback:r=>r.access_token?resolve(r.access_token):reject(new Error(r.error||"رُفض الإذن")),
+error_callback:e=>reject(new Error(e.type))
+}).requestAccessToken();
+});
+}
+async function uploadVideo(){
+if(!finalVideo)return say("جمّع الفيديو أولاً.");
+const title=getElement("ytTitle").value.trim();
+if(!title)return say("اكتب العنوان أولاً.");
+if(!confirm("رفع الفيديو إلى قناتك؟"))return;
+try{
+const token=await googleToken(),date=getElement("ytDate").value;
+const status={privacyStatus:"private",selfDeclaredMadeForKids:getElement("ytKids").checked,containsSyntheticMedia:true};
+if(date)status.publishAt=new Date(date).toISOString();
+say("جارٍ الرفع...");
+const init=await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",{
+method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+body:JSON.stringify({snippet:{title,description:getElement("ytDesc").value},status})
+});
+if(!init.ok)throw new Error((await init.json()).error.message);
+const res=await fetch(init.headers.get("Location"),{method:"PUT",headers:{"Content-Type":finalVideo.type},body:finalVideo});
+if(!res.ok)throw new Error("فشل رفع الملف ("+res.status+")");
+say("✓ تم الرفع كفيديو خاص. راجعه في YouTube Studio.");
+}catch(e){say(e.message);}
+}
+async function channelStats(){
+try{
+const token=await googleToken();
+const res=await fetch("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true",{headers:{Authorization:"Bearer "+token}});
+const d=await res.json();
+if(!res.ok||!d.items)throw new Error(d.error?.message||"لا توجد قناة.");
+const s=d.items[0].statistics;
+say("المشتركون: "+s.subscriberCount+" | المشاهدات: "+s.viewCount+" | الفيديوهات: "+s.videoCount);
+}catch(e){say(e.message);}
+}
+</script>
+<script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>
