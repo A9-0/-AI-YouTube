@@ -1,4 +1,4 @@
-import math, random, subprocess
+import math, random, re, subprocess
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, S = 720, 1280, 24, 2
@@ -80,21 +80,35 @@ def character(pen, x, ground, t, mood="", action="talk"):
 
 HOOK = ""  # العنوان الثابت أعلى الفيديو
 
-def friend(pen, x, t, seed):
+def speakers(tokens):
+    """من يتكلم عند كل كلمة: البطل، الطرف الآخر، أو الراوي"""
+    who, out = "", []
+    for w in tokens:
+        k = re.sub(r"[^\u0621-\u064A]", "", w)
+        if re.match(r"^[وف]?(قلت|سألت|صرخت|أجبت|رددت)", k):
+            who = "hero"
+        elif re.match(r"^[وف]?(قال|سأل|صرخ|أجاب|رد$|ردت)", k):
+            who = "other"
+        out.append(who)
+        if w.endswith((".", "!", "؟")):
+            who = ""
+    return out
+
+def friend(pen, x, t, seed, action="idle"):
     """شخصية مساعدة بألوان مختلفة"""
     global SHIRT, HAIR
     old = SHIRT, HAIR
     SHIRT = ("#e8667a", "#8d6fd1", "#f2a93b", "#4fae6b")[seed % 4]
     HAIR = ("#6b3f22", "#202020", "#8a8a8a", "#a5561f")[seed % 4]
-    character(pen, x, 1060, t + seed, "", "wave" if seed % 2 else "talk")
+    character(pen, x, 1060, t + seed, "", action)
     SHIRT, HAIR = old
 
-def wizard(pen, x, t):
+def wizard(pen, x, t, action="idle"):
     """معلم / ساحر: رداء وقبعة ولحية، برأس ويدين منفصلين"""
     global SHIRT, PANTS
     old = SHIRT, PANTS
     SHIRT, PANTS = "#56378c", "#56378c"
-    character(pen, x, 1060, t + 2, "", "point")
+    character(pen, x, 1060, t + 2, "", action)
     y = 1060 - 430 + 3 * math.sin((t + 2) * 3)
     pen.poly([(x-45, y+55), (x+45, y+55), (x, y+150)], "#eeeeee", None)
     pen.poly([(x-105, y-45), (x+105, y-45), (x, y-230)], "#56378c")
@@ -298,8 +312,10 @@ def render(path, look, words, length, index=0):
     action = pick(ACTIONS, full, ("talk", "point", "talk", "wave")[index % 4])
     mood = pick(MOODS, full, "")
     tokens = words.split()
+    said = speakers(tokens)
     groups = [" ".join(tokens[i:i+2]) for i in range(0, len(tokens), 2)] or [""]
     crowd = back in ("school", "market", "garden", "street") or any(w in full for w in ("صديق", "أم", "أب ", "رجل", "بنت", "ولد", "جار"))
+    dialogue = "other" in said
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
@@ -319,15 +335,21 @@ def render(path, look, words, length, index=0):
         magic = any(w in full for w in ("معلم", "حكيم", "مدرب"))
         if power:
             effect(pen, power, x, t)
-        if magic and not thing:
-            x = 230
-            wizard(pen, 520, t)
-        elif crowd and not thing:
-            x = 360 - side * 140
-            friend(pen, 360 + side * 160, t, index)
-        character(pen, x, 1112, t, mood, action)
+        k = min(len(groups)-1, int(t / length * len(groups)))
+        who = said[min(len(said)-1, k*2+1)] if said else ""
+        hero_act = "idle" if who == "other" else ("point" if who == "hero" else action)
+        other_act = "point" if who == "other" else ("shock" if who == "hero" and f % 72 > 48 else "idle")
+        if magic or dialogue or (crowd and not thing):
+            d = -1 if magic else side
+            x = 360 - d * 150 + (d * 35 if who == "hero" else 0)
+            other = 360 + d * 160 - (d * 35 if who == "other" else 0)
+            if magic:
+                wizard(pen, other, t, other_act)
+            else:
+                friend(pen, other, t, index, other_act)
+        character(pen, x, 1112, t, mood, hero_act)
         pen.d = ImageDraw.Draw(pen.img)
-        pen.text(360, 815, groups[min(len(groups)-1, int(t / length * len(groups)))], 50, "#ffd51f")
+        pen.text(360, 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
         ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
     ff.stdin.close()
     if ff.wait():
