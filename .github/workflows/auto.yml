@@ -3,7 +3,14 @@ on:
   schedule:
     - cron: "0 4,7,10,13 * * *"
     - cron: "30 */6 * * *"
+    # فيديو طويل كل جمعة
+    - cron: "0 15 * * 5"
   workflow_dispatch:
+    inputs:
+      long:
+        description: "فيديو طويل"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: auto
@@ -16,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }}
+      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }} ${{ (github.event.schedule == '0 15 * * 5' || inputs.long) && 'long' || '' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
