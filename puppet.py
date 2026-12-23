@@ -1,5 +1,5 @@
 import math, random, subprocess
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, S = 720, 1280, 24, 2
 SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f3dbc3", "#2b2d2c", "#59c5e3", "#33332f", "#2b2b2b", "#8a8580"
@@ -124,11 +124,36 @@ def effect(pen, kind, x, t):
             start = (t*220 + k*120) % 360
             pen.d.arc([(x-r)*S, (820-r/3)*S, (x+r)*S, (820+r/3)*S], start, start+270, fill="#8fd4ff", width=10*S)
 
+_MIST = None
+
+def mist(pen):
+    """خلفية ضبابية لمشاهد التدريب"""
+    global _MIST
+    if _MIST is None:
+        r = random.Random(7)
+        small = Image.new("RGB", (90, 160), "#546b7f")
+        d = ImageDraw.Draw(small)
+        for _ in range(230):
+            x, y, s = r.randrange(90), r.randrange(160), r.randrange(3, 9)
+            d.ellipse([x-s, y-s/2, x+s, y+s/2], fill=r.choice(("#8a9dab", "#41566a") if y < 108 else ("#647a70", "#394c48")))
+        _MIST = small.filter(ImageFilter.GaussianBlur(2)).resize((W*S, H*S))
+    pen.img.paste(_MIST)
+
+def orbs(pen, t):
+    """دوائر القوى: نار، ماء، نور، أرض، برق"""
+    for i, c in enumerate(("#f08a2c", "#4f86e0", "#dffaff", "#8a6a4c", "#e8d93a")):
+        a = t*1.5 + i*1.2566
+        x, y = 360 + 210*math.cos(a), 390 + 70*math.sin(a)
+        pen.oval(x, y, 46, 46, c, "white")
+        pen.oval(x-12, y-12, 11, 11, "white", None)
+
 def background(pen, kind, t):
     def fill(a, b=None, split=850):
         pen.box(-5, -5, W+5, H+5, a, 0, None)
         if b: pen.box(-5, split, W+5, H+5, b, 0, None)
-    if kind in ("river", "forest"):
+    if kind == "mist":
+        mist(pen)
+    elif kind in ("river", "forest"):
         for i in range(14):
             k = i / 13
             pen.box(-5, i*40, W+5, i*40+41, (int(163+40*k), int(197+35*k), int(222+25*k)), 0, None)
@@ -249,11 +274,11 @@ def prop(pen, kind, x, y, t):
         pen.text(x, y, "؟", 80)
 
 # الكلمات التي تحدد محتوى المشهد
-BACK = {"space": "فضاء|كوكب|صاروخ", "school": "مدرسة|فصل|معلم|مدرس", "market": "متجر|محل|دكان|مخبز|بريد", "garden": "حديقة|زهور|ورد|نمل",
+BACK = {"mist": "ضباب|تدريب|التدريب", "space": "فضاء|كوكب|صاروخ", "school": "مدرسة|فصل|معلم|مدرس", "market": "متجر|محل|دكان|مخبز|بريد", "garden": "حديقة|زهور|ورد|نمل",
         "night": "ليل|ظلام|قمر|نجوم|حلم", "forest": "غابة|شجر|جبل", "river": "نهر|بحر| ماء|الماء|شاطئ",
         "street": "شارع|مدينة|سوق|خارج|طريق"}
-PROPS = {"washer": "غسالة|غسيل", "box": "صندوق|هدية|علبة", "money": "مال|ذهب|كنز|ثروة|ثراء|نقود", "key": "مفتاح|قفل",
-         "door": "باب|غرفة سرية", "button": "زر|ضغط", "bulb": "فكرة|اختراع|كهرباء|ضوء|اكتشف"}
+PROPS = {"washer": "غسالة|غسيل", "box": "صندوق|هدية|علبة", "money": " مال|المال|ذهب|كنز|ثروة|ثراء|نقود", "key": "مفتاح|قفل",
+         "door": "الباب| باب|غرفة سرية", "button": " زر|الزر|ضغط", "bulb": "فكرة|اختراع|كهرباء|ضوء|اكتشف"}
 EFFECTS = {"fire": "نار|حريق|لهب", "ice": "ثلج|جليد", "bolt": "برق|صاعقة|رعد", "water": "دوامة|أمواج|قوة الماء",
            "rock": "صخور|زلزال"}
 ACTIONS = {"shock": "صدم|فجأة|خوف|مرعب|صرخ|انفجر", "wave": "مرحب|أهلا|وداع|تابع|اشترك", "point": "انظر|هذا|هذه|هنا|أشار"}
@@ -288,8 +313,10 @@ def render(path, look, words, length, index=0):
         x = -150 + (x + 150) * enter if index % 3 == 0 else x
         if thing:
             prop(pen, thing, 360 + side * 170, 560, t)
+        if "القوى" in words:
+            orbs(pen, t)
         power = pick(EFFECTS, full, "")
-        magic = any(w in full for w in ("ساحر", "معلم", "حكيم"))
+        magic = any(w in full for w in ("معلم", "حكيم", "مدرب"))
         if power:
             effect(pen, power, x, t)
         if magic and not thing:
