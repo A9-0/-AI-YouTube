@@ -2,7 +2,7 @@ import math, random, subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS, S = 720, 1280, 24, 2
-SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f8d8ba", "#2d2f29", "#52cbe0", "#303030", "#4f3320", "#5b5f66"
+SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f3dbc3", "#2b2d2c", "#59c5e3", "#33332f", "#2b2b2b", "#8a8580"
 FONTS = ["/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
 
 def font(size):
@@ -28,7 +28,7 @@ class Pen:
         self.d.line(self.p(pts), fill=fill, width=int(w * S), joint="curve")
     def text(self, x, y, s, size, fill="#ffd83a"):
         self.d.text((x*S, y*S), s, font=font(size), fill=fill, anchor="mm", direction="rtl",
-                    stroke_width=4 * S, stroke_fill="#33200a")
+                    stroke_width=5 * S, stroke_fill="#1c1608")
 
 def limb(pen, x, y, angle, bend):
     """ذراع منفصلة عن الجسم: كُم ثم فجوة صغيرة ثم ساعد ويد"""
@@ -36,55 +36,143 @@ def limb(pen, x, y, angle, bend):
     def bar(a, p, q, w, fill):
         nx, ny = -math.sin(a) * w, math.cos(a) * w
         pen.poly([(p[0]+nx, p[1]+ny), (q[0]+nx, q[1]+ny), (q[0]-nx, q[1]-ny), (p[0]-nx, p[1]-ny)], fill)
-    elbow = at(x, y, angle, 62)
-    bar(angle, (x, y), elbow, 19, SHIRT)
+    elbow = at(x, y, angle, 60)
+    bar(angle, (x, y), elbow, 16, SHIRT)
     a2 = angle + bend
-    start = at(*elbow, a2, 16)
-    hand = at(*elbow, a2, 88)
-    bar(a2, start, hand, 9, SKIN)
-    pen.oval(*hand, 12, 12, SKIN)
+    start = at(*elbow, a2, 3)
+    hand = at(*elbow, a2, 82)
+    bar(a2, start, hand, 8, SKIN)
+    pen.oval(*hand, 10, 10, SKIN)
 
 def character(pen, x, ground, t, mood="", action="talk"):
-    y = ground - 440 + 3 * math.sin(t * 3)
+    bob = 3 * math.sin(t * 3)
     for side in (-1, 1):
-        pen.poly([(x+side*2, ground-175), (x+side*58, ground-175), (x+side*54, ground-20), (x+side*28, ground-20), (x+side*2, ground-135)], PANTS)
-        pen.oval(x + side*46, ground-12, 27, 12, SHOE, None)
-    pen.poly([(x-58, y+132), (x-26, y+124), (x+26, y+124), (x+58, y+132), (x+58, ground-175), (x-58, ground-175)], SHIRT)
-    swing = 0.12 * math.sin(t * 4)
-    right, bend = 1.35 + swing, -0.15
-    left = math.pi - 1.75 + swing
-    if action == "point": right, bend = -0.2 + swing / 2, 0
-    if action == "wave": right, bend = -0.5, -0.7 + 0.45 * math.sin(t * 10)
-    if action == "shock": right, left = -0.8, math.pi + 0.8
-    limb(pen, x+86, y+142, right, bend)
-    limb(pen, x-86, y+142, left, -bend if action == "shock" else 0.15)
-    hy = y + 18 + 3 * math.sin(t * 3 + 1)
-    pen.oval(x, hy, 92, 92, SKIN)
-    pen.d.chord([(x-92)*S, (hy-92)*S, (x+92)*S, (hy+92)*S], 190, 350, fill=HAIR)
-    pen.poly([(x-91, hy-15), (x-50, hy-42), (x, hy-55), (x+50, hy-44), (x+91, hy-17), (x+60, hy-60), (x-60, hy-60)], HAIR, None)
-    look = 8 if action == "point" else 5 * math.sin(t * 0.9)
+        pen.poly([(x+side*5, ground-176), (x+side*55, ground-176), (x+side*52, ground-8), (x+side*28, ground-8), (x+side*5, ground-130)], PANTS, None)
+        pen.oval(x + side*48, ground, 26, 11, SHOE, None)
+    pen.poly([(x-55, ground-336+bob), (x+55, ground-336+bob), (x+55, ground-174), (x-55, ground-174)], SHIRT, None)
+    swing = 0.07 * math.sin(t * 4)
+    right, left = 1.33 + swing, math.pi - 1.33 + swing
+    if action == "point": right = 0.45 + swing
+    if action == "wave": right = -0.8 + 0.4 * math.sin(t * 10)
+    if action == "shock": right, left = -0.7, math.pi + 0.7
+    limb(pen, x+72, ground-327+bob, right, 0.04)
+    limb(pen, x-72, ground-327+bob, left, -0.04)
+    hy = ground - 430 + bob + 2 * math.sin(t * 3 + 1)
+    pen.oval(x, hy, 89, 89, SKIN)
+    top = [(x + 89*math.cos(math.radians(d)), hy + 89*math.sin(math.radians(d))) for d in range(192, 349, 6)]
+    pen.poly(top + [(x+55, hy-37), (x-5, hy-48), (x-60, hy-37)], HAIR, None)
+    look = 7 if action == "point" else 4 * math.sin(t * 0.9)
     blink = t % 3.2 > 3.05
     for side in (-1, 1):
-        ex, ey = x + side*42, hy + 8
+        ex, ey = x + side*48, hy + 10
         if blink:
-            pen.line([(ex-15, ey), (ex+15, ey)], HAIR, 4)
+            pen.line([(ex-16, ey), (ex+16, ey)], HAIR, 4)
         else:
-            pen.oval(ex, ey, 17, 17, "white")
-            pen.oval(ex + look, ey, 11, 11, HAIR, None)
-        if mood in ("sad", "angry"):
-            tilt = 9 if mood == "angry" else -9
-            pen.line([(ex-18, ey-27-tilt*side), (ex+18, ey-27+tilt*side)], HAIR, 5)
-    open_ = abs(math.sin(t * 11)) * 11
-    if action == "shock": pen.oval(x, hy+52, 13, 17, "#6b2b2b")
-    elif action != "idle" and open_ > 3: pen.oval(x, hy+52, 15, open_, "#6b2b2b")
-    elif mood == "sad": pen.line([(x-18, hy+58), (x, hy+48), (x+18, hy+58)], HAIR, 4)
-    else: pen.line([(x-18, hy+48), (x, hy+57), (x+18, hy+48)], HAIR, 4)
+            pen.oval(ex, ey, 19, 19, "white")
+            pen.oval(ex + look, ey + 1, 11, 11, HAIR, None)
+        if mood == "angry":
+            pen.line([(ex-18, ey-28-8*side), (ex+18, ey-28+8*side)], HAIR, 5)
+    mouth = abs(math.sin(t * 11)) * 9
+    if action == "shock": pen.oval(x, hy+56, 11, 14, "#6b2b2b", None)
+    elif action != "idle" and mouth > 3: pen.oval(x, hy+57, 12, mouth, "#6b2b2b", None)
+    elif mood == "sad": pen.line([(x-20, hy+66), (x, hy+55), (x+20, hy+66)], HAIR, 5)
+    else: pen.d.arc([(x-22)*S, (hy+36)*S, (x+22)*S, (hy+64)*S], 30, 150, fill=HAIR, width=5*S)
+
+HOOK = ""  # العنوان الثابت أعلى الفيديو
+
+def friend(pen, x, t, seed):
+    """شخصية مساعدة بألوان مختلفة"""
+    global SHIRT, HAIR
+    old = SHIRT, HAIR
+    SHIRT = ("#e8667a", "#8d6fd1", "#f2a93b", "#4fae6b")[seed % 4]
+    HAIR = ("#6b3f22", "#202020", "#8a8a8a", "#a5561f")[seed % 4]
+    character(pen, x, 1060, t + seed, "", "wave" if seed % 2 else "talk")
+    SHIRT, HAIR = old
+
+def wizard(pen, x, t):
+    """معلم / ساحر: رداء وقبعة ولحية، برأس ويدين منفصلين"""
+    global SHIRT, PANTS
+    old = SHIRT, PANTS
+    SHIRT, PANTS = "#56378c", "#56378c"
+    character(pen, x, 1060, t + 2, "", "point")
+    y = 1060 - 430 + 3 * math.sin((t + 2) * 3)
+    pen.poly([(x-45, y+55), (x+45, y+55), (x, y+150)], "#eeeeee", None)
+    pen.poly([(x-105, y-45), (x+105, y-45), (x, y-230)], "#56378c")
+    pen.oval(x, y-125, 14, 14, "#ffd23e", None)
+    SHIRT, PANTS = old
+
+def effect(pen, kind, x, t):
+    """تأثيرات القوى: نار، ثلج، برق، ماء، صخر"""
+    if kind == "fire":
+        for i in range(12):
+            fx, h = 50 + i*57, 130 + 60*math.sin(t*9 + i*2)
+            pen.poly([(fx-45, 1050), (fx, 1050-h), (fx+45, 1050)], "#ff8a1f", None)
+            pen.poly([(fx-22, 1050), (fx, 1050-h/2), (fx+22, 1050)], "#ffe14a", None)
+    elif kind in ("ice", "rock"):
+        a, b = ("#cdeeff", "#4f86b8") if kind == "ice" else ("#8a6a4c", "#4a3524")
+        grow = min(1, t)
+        for i, fx in enumerate((60, 150, 570, 665)):
+            h = (260 + i % 2 * 130) * grow
+            pen.poly([(fx-45, 1060), (fx-30, 1060-h), (fx+25, 1040-h), (fx+45, 1060)], a, b)
+    elif kind == "bolt" and int(t*6) % 4:
+        pts = [(520, 190), (430, 380), (500, 400), (400, 620), (460, 640), (x+95, 800)]
+        pen.line(pts, "#7db8ff", 22)
+        pen.line(pts, "white", 8)
+    elif kind == "water":
+        for k in range(3):
+            r = 150 + k*35
+            start = (t*220 + k*120) % 360
+            pen.d.arc([(x-r)*S, (820-r/3)*S, (x+r)*S, (820+r/3)*S], start, start+270, fill="#8fd4ff", width=10*S)
 
 def background(pen, kind, t):
     def fill(a, b=None, split=850):
         pen.box(-5, -5, W+5, H+5, a, 0, None)
         if b: pen.box(-5, split, W+5, H+5, b, 0, None)
-    if kind == "night":
+    if kind in ("river", "forest"):
+        for i in range(14):
+            k = i / 13
+            pen.box(-5, i*40, W+5, i*40+41, (int(163+40*k), int(197+35*k), int(222+25*k)), 0, None)
+        for cx in (80, 330, 600):
+            pen.oval(cx + 12*math.sin(t*0.4), 340, 190, 95, "#eef0ee", None)
+        for px, top in ((180, 370), (530, 320)):
+            pen.poly([(px-270, 560), (px, top), (px+270, 560)], "#566881", None)
+        pen.poly([(147, 424), (180, 370), (232, 409), (185, 425)], "#e9f0f7", None)
+        pen.box(-5, 555, W+5, 640, "#478a42", 0, None)
+        pen.box(-5, 640, W+5, 705, "#6b5434", 0, None)
+        if kind == "river":
+            pen.box(-5, 705, W+5, H+5, "#2b6fb3", 0, None)
+            for row in range(15):
+                for col in range(9):
+                    x, y = col*95 + row % 2*45 + 14*math.sin(t*2+row) - 40, 735 + row*38
+                    pen.line([(x, y), (x+22, y-5), (x+45, y)], "#9fd0f2", 4)
+        else:
+            pen.box(-5, 705, W+5, H+5, "#4f9447", 0, None)
+            for x in (50, 140, 610, 690):
+                pen.box(x-9, 640, x+9, 800, "#6b4a2c", 3, None)
+                pen.poly([(x-65, 700), (x, 500), (x+65, 700)], "#2f6b39", None)
+    elif kind == "space":
+        fill("#120f33", "#8c8ca3", 930)
+        for i in range(70):
+            pen.oval((i*173) % W, (i*97) % 850, 3, 3, "white", None)
+        pen.oval(150, 260, 80, 80, "#e8855b", None)
+        pen.oval(560, 420, 45, 45, "#6fc3df", None)
+        for x in (90, 380, 640): pen.oval(x, 1010, 60, 18, "#6f6f86", None)
+    elif kind in ("school", "market"):
+        fill("#bfe3f7", "#d8b98c", 850)
+        pen.box(90, 330, 630, 850, "#f1d9a7" if kind == "school" else "#b5764a")
+        for i in range(9):
+            pen.poly([(90+i*60, 330), (150+i*60, 330), (120+i*60, 400)], ("#e23b3b", "#ffd23e", "#2f77bd")[i % 3])
+        pen.text(360, 455, "المدرسة" if kind == "school" else "السوق", 52)
+        for x in (130, 450): pen.box(x, 560, x+140, 700, "#86c5ee")
+    elif kind == "garden":
+        fill("#c9ecff", "#6cb04f", 780)
+        for i in range(14):
+            x, y = 30 + (i*151) % 660, 800 + (i*83) % 240
+            pen.line([(x, y), (x, y+55)], "#2f7d42", 6)
+            for a in range(5):
+                pen.oval(x+22*math.cos(a*1.26+t), y+22*math.sin(a*1.26+t), 17, 17, ("#ff7aa8", "#ffd23e", "#b58cff")[i % 3], None)
+            pen.oval(x, y, 12, 12, "#fff3a0", None)
+    elif kind == "night":
         fill("#1d1c48", "#2c2a52", 950)
         r = random.Random(4)
         for _ in range(60):
@@ -138,6 +226,14 @@ def prop(pen, kind, x, y, t):
         pen.box(x-95, y-200, x+95, y+190, "#7a4a2a", 6)
         for top in (y-170, y+10): pen.box(x-65, top, x+65, top+150, "#8d5a36", 6)
         pen.oval(x+65, y, 13, 13, "#ffd23e")
+    elif kind == "washer":
+        pen.box(x-110, y-120, x+110, y+150, "#eef1f4", 18)
+        pen.box(x-110, y-120, x+110, y-65, "#cfd5dc", 18)
+        pen.oval(x, y+40, 82, 82, "#9aa3ad")
+        pen.oval(x, y+40, 64, 64, "#3f86c4")
+        for i, c in enumerate(("#e8667a", "#ffd23e", "#4fae6b")):
+            a = t*5 + i*2.1
+            pen.oval(x+34*math.cos(a), y+40+34*math.sin(a), 17, 17, c, None)
     elif kind == "button":
         pen.box(x-95, y+20, x+95, y+75, "#777d88")
         pen.oval(x, y+10, 68, 38 + 6*math.sin(t*6), "#e23b3b")
@@ -153,10 +249,13 @@ def prop(pen, kind, x, y, t):
         pen.text(x, y, "؟", 80)
 
 # الكلمات التي تحدد محتوى المشهد
-BACK = {"night": "ليل|ظلام|قمر|نجوم|حلم", "forest": "غابة|شجر|جبل", "river": "نهر|بحر|ماء|شاطئ",
+BACK = {"space": "فضاء|كوكب|صاروخ", "school": "مدرسة|فصل|معلم|مدرس", "market": "متجر|محل|دكان|مخبز|بريد", "garden": "حديقة|زهور|ورد|نمل",
+        "night": "ليل|ظلام|قمر|نجوم|حلم", "forest": "غابة|شجر|جبل", "river": "نهر|بحر| ماء|الماء|شاطئ",
         "street": "شارع|مدينة|سوق|خارج|طريق"}
-PROPS = {"box": "صندوق|هدية|علبة", "money": "مال|ذهب|كنز|ثروة|ثراء|نقود", "key": "مفتاح|قفل",
+PROPS = {"washer": "غسالة|غسيل", "box": "صندوق|هدية|علبة", "money": "مال|ذهب|كنز|ثروة|ثراء|نقود", "key": "مفتاح|قفل",
          "door": "باب|غرفة سرية", "button": "زر|ضغط", "bulb": "فكرة|اختراع|كهرباء|ضوء|اكتشف"}
+EFFECTS = {"fire": "نار|حريق|لهب", "ice": "ثلج|جليد", "bolt": "برق|صاعقة|رعد", "water": "دوامة|أمواج|قوة الماء",
+           "rock": "صخور|زلزال"}
 ACTIONS = {"shock": "صدم|فجأة|خوف|مرعب|صرخ|انفجر", "wave": "مرحب|أهلا|وداع|تابع|اشترك", "point": "انظر|هذا|هذه|هنا|أشار"}
 MOODS = {"sad": "حزن|حزين|بكى|خسر|ندم", "angry": "غضب|غاضب|تحدي"}
 
@@ -174,7 +273,8 @@ def render(path, look, words, length, index=0):
     action = pick(ACTIONS, full, ("talk", "point", "talk", "wave")[index % 4])
     mood = pick(MOODS, full, "")
     tokens = words.split()
-    chunks = [" ".join(tokens[i:i+5]) for i in range(0, len(tokens), 5)] or [""]
+    groups = [" ".join(tokens[i:i+2]) for i in range(0, len(tokens), 2)] or [""]
+    crowd = back in ("school", "market", "garden", "street") or any(w in full for w in ("صديق", "أم", "أب ", "رجل", "بنت", "ولد", "جار"))
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
@@ -188,8 +288,19 @@ def render(path, look, words, length, index=0):
         x = -150 + (x + 150) * enter if index % 3 == 0 else x
         if thing:
             prop(pen, thing, 360 + side * 170, 560, t)
-        character(pen, x, 1050, t, mood, action)
-        pen.text(360, 1150, chunks[min(len(chunks)-1, int(t / length * len(chunks)))], 40)
+        power = pick(EFFECTS, full, "")
+        magic = any(w in full for w in ("ساحر", "معلم", "حكيم"))
+        if power:
+            effect(pen, power, x, t)
+        if magic and not thing:
+            x = 230
+            wizard(pen, 520, t)
+        elif crowd and not thing:
+            x = 360 - side * 140
+            friend(pen, 360 + side * 160, t, index)
+        character(pen, x, 1112, t, mood, action)
+        pen.d = ImageDraw.Draw(pen.img)
+        pen.text(360, 815, groups[min(len(groups)-1, int(t / length * len(groups)))], 50, "#ffd51f")
         ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
     ff.stdin.close()
     if ff.wait():
