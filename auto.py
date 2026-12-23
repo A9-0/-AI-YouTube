@@ -81,7 +81,7 @@ def next_slot(videos):
     while True:
         date = (now + timedelta(days=day)).date()
         used = taken.get(date, set())
-        if len(used) < 4:
+        if len(used) < 5:  # 4 قصيرة + الطويل الأسبوعي
             for hour in order:
                 t = (now + timedelta(days=day)).replace(hour=hour, minute=0, second=0, microsecond=0)
                 if t - now > timedelta(hours=2) and all(abs(hour - u) >= 2 for u in used):
@@ -153,16 +153,23 @@ def build_video(scripts, refs, sprite=None):
     short = sum(lengths) <= 150
     W, H = (720, 1280) if short else (1280, 720)
     parts = []
-    if PUPPET and short:
+    if PUPPET:
         try:
             import PIL
         except ImportError:
             subprocess.run("sudo apt-get install -y python3-pil libraqm0", shell=True, check=True)
         import puppet
+        puppet.HOOK = " ".join(re.split(r"[.!؟?،…]", spoken(scripts[0]))[0].split()[:4])
     for i, scene in enumerate(scripts):
         words = spoken(scene)
-        if PUPPET and short:
+        if PUPPET:
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i)
+            if not short:
+                # الطويل: نفس الرسم في المنتصف على خلفية مموهة (بدون صور ذكاء اصطناعي)
+                run("-i", f"a{i}.mp4", "-filter_complex",
+                    "[0:v]split[a][b];[a]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,boxblur=20[bg];"
+                    "[b]scale=-2:720[fg];[bg][fg]overlay=(W-w)/2:0", "-c:v", "libx264", "-pix_fmt", "yuv420p", "w.mp4")
+                os.replace("w.mp4", f"a{i}.mp4")
             run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", "-filter_complex", "[1:a]apad[a]", "-map", "0:v", "-map", "[a]",
                 "-t", f"{lengths[i]:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
             parts.append(f"file 'p{i}.mp4'")
@@ -211,6 +218,62 @@ def write_stats():
 def repeated(topic, old):
     return any(difflib.SequenceMatcher(None, topic, o).ratio() > 0.6 for o in old)
 
+# أنواع القصص بالتناوب، ضمن المسموح في قوانين القناة
+GENRES = [
+    "قصة كيف تم اختراع شيء نستخدمه يومياً، بمعلومات صحيحة",
+    "موقف كوميدي من الحياة اليومية بنهاية غير متوقعة",
+    "مغامرة خيالية في غابة أو نهر، بدون صناديق أو أزرار",
+    "لغز خيالي يُحل في آخر القصة",
+    "قصة اكتشاف حدث بالصدفة، بمعلومات صحيحة",
+    "كوميديا خيالية: ماذا لو تغير شيء واحد في العالم",
+    "حكاية خيالية بين صديقين فيها حوار وعبرة",
+    "عالم خيالي عجيب: بلدة أو مكان له قانون غريب، يحكيه البطل بنفسه ويبدأ بجملة مدهشة",
+    "شيء عادي يصبح حياً وله طلب غريب، بمغامرة مضحكة",
+    "مسابقة أو تحدٍّ بين شخصيات، والنتيجة مفاجئة",
+]
+
+# تقسيم الفيديو الطويل إلى شورتس (القص عند نهاية المشاهد)
+CLIP = 60  # أقصى مدة للمقطع بالثواني
+
+def clip_ranges(durations, limit=CLIP):
+    total = sum(durations)
+    count = max(1, -int(-total // limit))  # عدد المقاطع حسب مدة الفيديو
+    target, cuts, t = total / count, [0], 0
+    for d in durations[:-1]:
+        t += d
+        if t - cuts[-1] >= target * 0.9:
+            cuts.append(t)
+    return list(zip(cuts, cuts[1:] + [total]))
+
+def duration_of(path):
+    return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]))
+
+def upload_clips(title, desc, kids):
+    global AUTH
+    parts = []
+    while os.path.exists(f"p{len(parts)}.mp4"):
+        parts.append(duration_of(f"p{len(parts)}.mp4"))
+    ranges = clip_ranges(parts)
+    for n, (start, end) in enumerate(ranges, 1):
+        try:
+            # طولي: الفيديو في المنتصف وخلفه نسخة مموهة
+            flt = ("[0:v]crop=406:720,scale=720:1280[v]" if PUPPET else
+                   "[0:v]split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20[bg];"
+                   "[b]scale=720:-2[fg];[bg][fg]overlay=0:(H-h)/2[v]")
+            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, 179):.2f}", "-i", "video.mp4", "-filter_complex", flt,
+                "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "clip.mp4")
+            AUTH = {"Authorization": "Bearer " + token()}
+            when = next_slot(channel_videos())
+            body = {"snippet": {"title": f"{title[:80]} | الجزء {n} #shorts", "description": desc},
+                    "status": {"privacyStatus": "private", "publishAt": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                               "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": True}}
+            _, headers = http(UP + "videos?uploadType=resumable&part=snippet,status", json.dumps(body).encode(),
+                              {**AUTH, "Content-Type": "application/json"})
+            http(headers["Location"], open("clip.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
+            print("clip", n, "of", len(ranges), "publishes at", when)
+        except Exception as e:
+            print("clip", n, "failed:", e)
+
 def main():
     global AUTH
     AUTH = {"Authorization": "Bearer " + token()}
@@ -224,6 +287,11 @@ def main():
     banned = [x.strip() for x in re.split(r"[\n,،;؛]+", r.get("forbidden", "")) if x.strip()]
     AUTH = {"Authorization": "Bearer " + token()}
     videos = channel_videos()
+    genre = GENRES[len(history) // 2 % len(GENRES)]
+    print("genre:", genre)
+    rules += f" | نوع هذه المرة إجباري: {genre}. غيّر الشخصيات والمكان والبداية والنهاية عن العناوين السابقة، ولا تبدأ العنوان بكلمة (هل)"
+    rules += (" | سياسة يوتيوب: محتوى أصلي لا ينسخ غيره، بدون شخصيات أو أفلام أو أغانٍ مملوكة، بدون أخبار أو نصائح طبية أو مالية"
+              " أو أشخاص حقيقيين، بدون عنف مؤذٍ أو محتوى صادم، العنوان يطابق القصة ولا يضلل، ولكل قصة أحداث ودرس أو فكرة خاصة بها")
     print("channel:", get("channels?part=statistics&mine=true")["items"][0]["statistics"])
     for v in sorted(videos, key=per_day, reverse=True)[:3]:
         print("top:", v["snippet"]["title"], v["statistics"].get("viewCount", 0))
@@ -240,7 +308,7 @@ def main():
     ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
     script = None
     for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
-        draft = ai({"topic": topic, "style": cfg["style"], "duration": 240 if len(history) // 2 % 4 == 3 else 110, "rules": rules})["script"]
+        draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
         if ai({"action": "review", "rules": rules, "script": draft})["pass"]:
             script = draft
             break
@@ -252,7 +320,7 @@ def main():
         sprite = "sprite.png"
         save(cfg["sprite"], sprite)
     short = build_video(scenes_of(script), cfg["references"], sprite)
-    if PUPPET and short:
+    if PUPPET:
         # الصورة المصغرة من أول مشهد متحرك
         run("-ss", "1", "-i", "p0.mp4", "-frames:v", "1", "-f", "image2", "-c:v", "png", "s0.img")
         sprite = None
@@ -281,6 +349,8 @@ def main():
         http(UP + "thumbnails/set?uploadType=media&videoId=" + vid, open("thumb.jpg", "rb").read(), {**AUTH, "Content-Type": "image/jpeg"})
     except Exception as e:
         print("thumbnail failed:", e)
+    if not short:
+        upload_clips(title, desc, bool(cfg.get("kids")))
 
 if __name__ == "__main__":
     main()
