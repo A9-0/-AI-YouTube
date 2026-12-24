@@ -69,14 +69,14 @@ def character(pen, x, ground, t, mood="", action="talk"):
             pen.line([(ex-16, ey), (ex+16, ey)], HAIR, 4)
         else:
             pen.oval(ex, ey, 19, 19, "white")
-            pen.oval(ex + look, ey + 1, 11, 11, HAIR, None)
+            pen.oval(ex + look, ey + 1, 11, 11, "#222222", None)  # لون العين ثابت
         if mood == "angry":
             pen.line([(ex-18, ey-28-8*side), (ex+18, ey-28+8*side)], HAIR, 5)
     mouth = abs(math.sin(t * 11)) * 9
     if action == "shock": pen.oval(x, hy+56, 11, 14, "#6b2b2b", None)
     elif action != "idle" and mouth > 3: pen.oval(x, hy+57, 12, mouth, "#6b2b2b", None)
-    elif mood == "sad": pen.line([(x-20, hy+66), (x, hy+55), (x+20, hy+66)], HAIR, 5)
-    else: pen.d.arc([(x-22)*S, (hy+36)*S, (x+22)*S, (hy+64)*S], 30, 150, fill=HAIR, width=5*S)
+    elif mood == "sad": pen.line([(x-20, hy+66), (x, hy+55), (x+20, hy+66)], "#222222", 5)
+    else: pen.d.arc([(x-22)*S, (hy+36)*S, (x+22)*S, (hy+64)*S], 30, 150, fill="#222222", width=5*S)
 
 HOOK = ""  # العنوان الثابت أعلى الفيديو
 
@@ -94,13 +94,51 @@ def speakers(tokens):
             who = ""
     return out
 
-def friend(pen, x, t, seed, action="idle"):
-    """شخصية مساعدة بألوان مختلفة"""
+def accessory(pen, x, t, style):
+    """إكسسوارات مختلفة لكل شخصية مساعدة (نفس حساب مكان الرأس في character)"""
+    body = 1060 + 3 * math.sin(t * 3)
+    hy = 1060 - 430 + 3 * math.sin(t * 3) + 2 * math.sin(t * 3 + 1)
+    if style == "hijab":
+        top = [(x + 104*math.cos(math.radians(d)), hy + 104*math.sin(math.radians(d))) for d in range(140, 401, 10)]
+        face = [(x + 74*math.cos(math.radians(d)), hy + 8 + 74*math.sin(math.radians(d))) for d in range(400, 139, -10)]
+        pen.poly(top + face, SHIRT, None)
+        cover = [(x + 96*math.cos(math.radians(d)), hy + 96*math.sin(math.radians(d))) for d in range(180, 361, 10)]
+        pen.poly(cover + [(x+70, hy-28), (x, hy-40), (x-70, hy-28)], SHIRT, None)  # لا يظهر أي شعر
+        pen.poly([(x-56, body-300), (x+56, body-300), (x+80, 1052), (x-80, 1052)], SHIRT, None)  # ثوب طويل
+        pen.poly([(x-80, hy+66), (x, hy+84), (x+80, hy+66), (x+66, hy+150), (x-66, hy+150)], SHIRT, None)
+    elif style == "glasses":
+        for side in (-1, 1):
+            pen.d.ellipse([(x+side*48-30)*S, (hy-20)*S, (x+side*48+30)*S, (hy+40)*S], outline="#222222", width=5*S)
+        pen.line([(x-18, hy+8), (x+18, hy+8)], "#222222", 5)
+        for i in range(-3, 4): pen.oval(x+i*24, hy-78+abs(i)*6, 22, 22, "#6b3f22", None)
+    elif style == "cap":
+        top = [(x + 92*math.cos(math.radians(d)), hy - 28 + 76*math.sin(math.radians(d))) for d in range(180, 361, 10)]
+        pen.poly(top, "#e23b3b")
+        pen.poly([(x+40, hy-40), (x+138, hy-30), (x+135, hy-14), (x+40, hy-26)], "#b52a2a")
+        pen.oval(x, hy-104, 11, 11, "#ffd23e", None)
+    elif style == "scarf":
+        pen.box(x-62, body-348, x+62, body-316, "#f2c230", 12, None)
+        pen.poly([(x+20, body-325), (x+52, body-325), (x+62, body-240), (x+30, body-240)], "#f2c230", None)
+        for side in (-1, 1): pen.line([(x+side*44, body-316), (x+side*44, body-200)], "#7a4a2a", 14)
+    elif style == "headphones":
+        pen.d.arc([(x-102)*S, (hy-102)*S, (x+102)*S, (hy+102)*S], 180, 360, fill="#333a55", width=14*S)
+        for side in (-1, 1): pen.box(x+side*92-18, hy-20, x+side*92+18, hy+38, "#ff7043", 14)
+    elif style == "hat":
+        pen.box(x-66, hy-165, x+66, hy-68, "#7a5230", 16)
+        pen.box(x-120, hy-80, x+120, hy-58, "#6a4527", 10)
+        pen.box(x-66, hy-100, x+66, hy-80, "#e8c34a", 2, None)
+        for side in (-1, 1): pen.poly([(x, hy+38), (x+side*44, hy+30), (x+side*34, hy+48)], "#3a2a1a", None)
+
+STYLES = ("glasses", "cap", "scarf", "headphones", "hat")
+
+def friend(pen, x, t, seed, action="idle", woman=False):
+    """شخصية مساعدة: لون وإكسسوار ثابتين طوال الفيديو"""
     global SHIRT, HAIR
     old = SHIRT, HAIR
     SHIRT = ("#e8667a", "#8d6fd1", "#f2a93b", "#4fae6b")[seed % 4]
     HAIR = ("#6b3f22", "#202020", "#8a8a8a", "#a5561f")[seed % 4]
     character(pen, x, 1060, t + seed, "", action)
+    accessory(pen, x, t + seed, "hijab" if woman else STYLES[seed % len(STYLES)])
     SHIRT, HAIR = old
 
 def wizard(pen, x, t, action="idle"):
@@ -298,9 +336,16 @@ def pick(table, text, default):
             return name
     return default
 
-def render(path, look, words, length, index=0):
+def camera(img, cx, zoom):
+    """قص وتكبير حول نقطة داخل المشهد"""
+    cw, ch = W * S / zoom, H * S / zoom
+    left = min(max(cx * S - cw / 2, 0), W * S - cw)
+    top = (H * S - ch) * 0.62
+    return img.resize((W * S, H * S), Image.BILINEAR, box=(left, top, left + cw, top + ch))
+
+def render(path, look, words, length, index=0, speech=None):
     """look: وصف المشهد، words: الكلام المنطوق. ينتج فيديو صامت طولي"""
-    full = look + " " + words
+    full = re.sub(r"[\u064B-\u0652\u0640]", "", look + " " + words)  # التشكيل لا يؤثر على اختيار المشهد
     back = pick(BACK, full, "room")
     thing = pick(PROPS, full, "question" if "؟" in words else "")
     action = pick(ACTIONS, full, ("talk", "point", "talk", "wave")[index % 4])
@@ -314,6 +359,7 @@ def render(path, look, words, length, index=0):
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
     side = -1 if index % 2 else 1
+    cam_x, cam_z = 360.0, 1.0
     for f in range(int(length * FPS)):
         t = f / FPS
         pen = Pen()
@@ -329,7 +375,12 @@ def render(path, look, words, length, index=0):
         magic = any(w in full for w in ("معلم", "حكيم", "مدرب"))
         if power:
             effect(pen, power, x, t)
-        k = min(len(groups)-1, int(t / length * len(groups)))
+        # مدة كل جملة على الشاشة حسب طولها، وعلى زمن الكلام الفعلي
+        done = min(1, t / (speech or length)) * sum(map(len, groups))
+        k, acc = 0, len(groups[0])
+        while k < len(groups) - 1 and acc < done:
+            k += 1
+            acc += len(groups[k])
         who = said[min(len(said)-1, k*2+1)] if said else ""
         hero_act = "idle" if who == "other" else ("point" if who == "hero" else action)
         other_act = "point" if who == "other" else ("shock" if who == "hero" and f % 72 > 48 else "idle")
@@ -340,8 +391,33 @@ def render(path, look, words, length, index=0):
             if magic:
                 wizard(pen, other, t, other_act)
             else:
-                friend(pen, other, t, index, other_act)
+                friend(pen, other, t, sum(map(ord, HOOK)), other_act,
+                       any(w in full for w in ("قالت", "أمي", "أختي", "فتاة", "جدتي")))
         character(pen, x, 1112, t, mood, hero_act)
+        # الكاميرا: تقترب من المتكلم بنعومة، وإلا حركة هادئة تختلف من مشهد لآخر
+        if who == "hero":
+            goal_x, goal_z = 360 + (x - 360) * 0.3, 1.1
+        elif who == "other":
+            goal_x, goal_z = 360 + (other - 360) * 0.3, 1.1
+        else:
+            p = t / length
+            goal_x, goal_z = ((360, 1.0 + 0.12*p), (300 + 120*p, 1.1), (360, 1.14 - 0.12*p))[index % 3]
+        cam_x += (goal_x - cam_x) * 0.12
+        cam_z += (goal_z - cam_z) * 0.12
+        shake = 8 * math.sin(t * 60) if action == "shock" and t < 0.6 else 0
+        frame = camera(pen.img, cam_x + shake, max(1.02, cam_z))
+        # انتقال بداية المشهد
+        e = min(1, t / 0.35)
+        if e < 1 and index:
+            if index % 3 == 0:
+                frame = frame.point(lambda v: int(v * e))
+            elif index % 3 == 1:
+                slide = Image.new("RGB", frame.size)
+                slide.paste(frame, (int(side * (1 - e) ** 2 * W * S), 0))
+                frame = slide
+            else:
+                frame = camera(frame, 360, 1 + 0.5 * (1 - e) ** 2)
+        pen.img = frame
         pen.d = ImageDraw.Draw(pen.img)
         pen.text(360, 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
         ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
