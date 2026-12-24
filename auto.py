@@ -136,12 +136,12 @@ def voices(texts):
     else:
         rate = 24000
     pcm = array.array("h", raw[:len(raw) // 2 * 2])
-    total, done, cuts, win = sum(map(len, texts)), 0, [0], rate // 10
+    total, done, cuts, win = sum(map(len, texts)), 0, [0], rate * 3 // 10
     for t in texts[:-1]:
         done += len(t)
         guess = len(pcm) * done // total
         lo, hi = max(cuts[-1] + rate, guess - 2 * rate), min(len(pcm) - win, guess + 2 * rate)
-        cuts.append(min(range(lo, hi, win // 2), key=lambda k: sum(map(abs, pcm[k:k + win])), default=guess) + win // 2)
+        cuts.append(min(range(lo, hi, rate // 20), key=lambda k: sum(map(abs, pcm[k:k + win])), default=guess) + win // 2)
     cuts.append(len(pcm))
     for i, (x, y) in enumerate(zip(cuts, cuts[1:])):
         with wave.open(f"s{i}.wav", "wb") as f:
@@ -149,7 +149,8 @@ def voices(texts):
     return [(y - x) / rate for x, y in zip(cuts, cuts[1:])]
 
 def build_video(scripts, refs, sprite=None):
-    lengths = [x + 0.5 for x in voices([spoken(s) for s in scripts])]
+    speech = voices([spoken(s) for s in scripts])
+    lengths = [x + 0.5 for x in speech]
     pad = max(0, 60 - sum(lengths)) / len(lengths)
     lengths = [x + pad for x in lengths]
     short = sum(lengths) <= 150
@@ -165,7 +166,7 @@ def build_video(scripts, refs, sprite=None):
     for i, scene in enumerate(scripts):
         words = spoken(scene)
         if PUPPET:
-            puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i)
+            puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i])
             if not short:
                 # الطويل: نفس الرسم في المنتصف على خلفية مموهة (بدون صور ذكاء اصطناعي)
                 run("-i", f"a{i}.mp4", "-filter_complex",
@@ -384,6 +385,10 @@ def main():
         script = None
         for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:5]:
             draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
+            count = sum(len(spoken(x).split()) for x in scenes_of(draft))
+            if long and count < 340:  # أقل من 3 دقائق تقريباً
+                print("too short for long video:", count, "words")
+                continue
             word = blocked(draft, banned)
             if word:
                 print("blocked word:", word)
