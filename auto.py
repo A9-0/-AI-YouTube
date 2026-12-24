@@ -296,8 +296,8 @@ def upload_clips(title, desc, kids):
             print("clip", n, "failed:", e)
 
 # فلتر ثابت لا يعتمد على الذكاء الاصطناعي: أي كلمة منها تمنع النشر
-BLOCKED = ("سحر|سحرة|ساحر|ساحرة|شعوذة|مشعوذ|تعويذة|عراف|عرافة|تنجيم|أبراج|صنم|أصنام|آلهة|إلهة|خمر|خمرة|قمار|مخدرات|"
-           "عشيق|عشيقة|حبيبتي|غرام|قبلني|قبلها|عاري|عارية|انتحار|انتحر|ذبح|دماء|جثة|كفر|شيطاني")
+BLOCKED = ("سحر|سحرة|ساحر|ساحرة|شعوذة|مشعوذ|تعويذة|عراف|عرافة|تنجيم|برجك|الأبراج الفلكية|صنم|أصنام|آلهة|إلهة|خمر|خمرة|قمار|مخدرات|"
+           "عشيق|عشيقة|حبيبتي|قبلني|عاري|عارية|انتحار|انتحر|ذبح|دماء|جثة|كفر|شيطاني")
 
 def blocked(text, extra=()):
     text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
@@ -307,8 +307,9 @@ def blocked(text, extra=()):
             return m.group(0)
     return None
 
-STRICT = (" | مراجعة صارمة: ارفض السيناريو إذا كان فيه أي شك في مخالفة الإسلام أو الآداب أو قوانين القناة أو سياسة يوتيوب، "
-          "مثل السحر أو ادعاء الغيب أو الخلق أو الشرك أو الرومانسية أو الألفاظ البذيئة أو العنف المؤذي أو عقوق الوالدين")
+STRICT = ("راجع السلامة فقط. ارفض إذا وُجدت مخالفة حقيقية: سحر أو ادعاء غيب أو خلق أو شرك أو استهزاء بالدين، رومانسية أو عري، "
+          "ألفاظ بذيئة، عنف دموي أو مؤذٍ، عقوق الوالدين، محتوى مملوك لغير القناة. "
+          "لا ترفض بسبب نوع القصة أو أسلوبها أو جودتها، والخيال العادي (مدن عجيبة، أشياء تتكلم، قدرات خارقة) مسموح")
 
 # بنك القصص: stories.txt ، كل قصة تبدأ بسطر "=== العنوان" (والطويلة "=== طويل: العنوان")
 def next_story(history, long):
@@ -364,7 +365,7 @@ def main():
         # قصتك أولاً، وتمر على نفس فلتر الكلمات والمراجعة الصارمة
         topic, draft = story
         word = blocked(topic + " " + draft, banned)
-        if not word and ai({"action": "review", "rules": STRICT + " | " + rules.split(" | نوع هذه المرة")[0], "script": draft})["pass"]:
+        if not word and ai({"action": "review", "rules": STRICT + f" | الممنوع: {r.get('forbidden', '')}", "script": draft})["pass"]:
             script, own = draft, topic
             print("story from bank:", topic)
         else:
@@ -381,14 +382,15 @@ def main():
                     "best": ranked[:5], "weak": ranked[-3:] if len(ranked) > 7 else [], "trending": trending})["text"]
         ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
         script = None
-        for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
+        for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:5]:
             draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
             word = blocked(draft, banned)
             if word:
                 print("blocked word:", word)
                 continue
-            # مراجعتان: العادية ثم الصارمة، ولازم ينجح في الاثنتين
-            if all(ai({"action": "review", "rules": r2, "script": draft})["pass"] for r2 in (rules, STRICT + " | " + rules)):
+            # مراجعة سلامة بعد فلتر الكلمات
+            safety = STRICT + f" | الممنوع: {r.get('forbidden', '')} | {r.get('extra', '')}"
+            if ai({"action": "review", "rules": safety, "script": draft})["pass"]:
                 script = draft
                 break
             print("rejected by review:", topic)
