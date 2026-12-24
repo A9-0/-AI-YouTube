@@ -44,7 +44,78 @@ def limb(pen, x, y, angle, bend):
     bar(a2, start, hand, 8, SKIN)
     pen.oval(*hand, 10, 10, SKIN)
 
+AGE = 0    # 0 شاب صغير، 1 ثلاثيني (شنب ودقن)، 2 مسن (شعر أبيض)
+KIND = ""  # "" بشر، وإلا نوع الجماد لكل شخصيات القصة
+HERO_SHIRT = "#59c5e3"
+OBJECTS = {"car": "سيارات|عربيات|سياره|عربيه", "pen": "اقلام|قلم", "ball": "كرات|كره", "cup": "اكواب|كوب", "book": "كتب|كتاب"}
+
+def plain(text):
+    """بدون تشكيل وبتوحيد الهمزات والتاء المربوطة"""
+    text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
+    return re.sub("[أإآ]", "ا", text).replace("ة", "ه")
+
+def kind_of(story):
+    """هل أبطال القصة جماد؟ مثل: نحن أقلام / في مدينة السيارات"""
+    t = plain(story)
+    for kind, words in OBJECTS.items():
+        if re.search(r"(نحن|كلنا|انا|مدينه|عالم|مملكه|بلده)\s+(مجرد\s+)?(ال)?(" + words + r")(?![\u0621-\u064A])", t):
+            return kind
+    return ""
+
+def age_of(words):
+    """عمر البطل من كلامه عن نفسه فقط"""
+    t = plain(words)
+    me = r"(عمري|بلغت|وصلت|اصبحت|صرت|دخلت|وانا في|وانا)\s+(\S+\s+){0,2}?"
+    if re.search(me + r"(ال)?(ستين|ستون|سبعين|سبعون|ثمانين|ثمانون|عجوز|عجوزا|شيخ|شيخا)", t):
+        return 2
+    if re.search(me + r"(ال)?(ثلاثين|ثلاثون|اربعين|اربعون|خمسين|خمسون)", t):
+        return 1
+    return 0
+
+def thing(pen, x, ground, t, mood, action):
+    """شخصية من الجماد بنفس أسلوب العينين واليدين المنفصلتين"""
+    color, b = SHIRT, 4 * math.sin(t * 3)
+    fy = ground - 260 + b  # مستوى الوجه
+    if KIND == "car":
+        pen.box(x-75, fy-95, x+75, fy+10, color, 40)
+        pen.box(x-120, fy-20, x+120, ground-45, color, 36)
+        for side in (-1, 1):
+            pen.oval(x+side*70, ground-40, 40, 40, "#2b2b2b", None)
+            pen.oval(x+side*70, ground-40, 16, 16, "#bbbbbb", None)
+        fy, hands = fy-45, fy+90
+    else:
+        if KIND == "pen":
+            pen.box(x-55, fy-110, x+55, ground-95, color, 18)
+            pen.poly([(x-55, ground-95), (x+55, ground-95), (x, ground-10)], "#f3dbc3")
+            pen.poly([(x-18, ground-45), (x+18, ground-45), (x, ground-10)], "#333333", None)
+            pen.box(x-58, fy-150, x+58, fy-108, "#f28ba8", 12)
+        elif KIND == "ball":
+            pen.oval(x, ground-190, 130, 130, color)
+            fy = ground - 215 + b
+        elif KIND == "cup":
+            pen.poly([(x-95, fy-90), (x+95, fy-90), (x+68, ground-40), (x-68, ground-40)], color)
+            pen.d.arc([(x+60)*S, (fy-20)*S, (x+140)*S, (fy+90)*S], 270, 90, fill=color, width=20*S)
+        else:
+            pen.box(x-95, fy-120, x+95, ground-40, color, 10)
+            pen.box(x-80, fy-105, x-62, ground-55, "#ffffff", 4, None)
+        hands = fy + 70
+        for side in (-1, 1): pen.oval(x+side*35, ground-8, 24, 11, "#2b2b2b", None)
+    swing = 8 * math.sin(t * 4)
+    for side in (-1, 1):
+        up = 110 if action == "shock" or (action in ("point", "wave") and side == 1) else 0
+        pen.oval(x+side*150, hands-up+swing*side, 17, 17, "#f3dbc3")
+    for side in (-1, 1):
+        pen.oval(x+side*32, fy, 22, 24, "white")
+        pen.oval(x+side*32+4*math.sin(t), fy+2, 11, 12, "#222222", None)
+        if mood == "angry": pen.line([(x+side*12, fy-26), (x+side*52, fy-40)], "#222222", 6)
+    mouth = abs(math.sin(t * 11)) * 10
+    if action != "idle" and mouth > 3: pen.oval(x, fy+48, 14, mouth, "#6b2b2b", None)
+    else: pen.d.arc([(x-22)*S, (fy+28)*S, (x+22)*S, (fy+56)*S], 30, 150, fill="#222222", width=5*S)
+
 def character(pen, x, ground, t, mood="", action="talk"):
+    if KIND:
+        return thing(pen, x, ground, t, mood, action)
+    age = AGE if SHIRT == HERO_SHIRT else 0  # العمر للبطل فقط
     bob = 3 * math.sin(t * 3)
     for side in (-1, 1):
         pen.poly([(x+side*5, ground-176), (x+side*55, ground-176), (x+side*52, ground-8), (x+side*28, ground-8), (x+side*5, ground-130)], PANTS, None)
@@ -59,8 +130,15 @@ def character(pen, x, ground, t, mood="", action="talk"):
     limb(pen, x-72, ground-327+bob, left, -0.04)
     hy = ground - 430 + bob + 2 * math.sin(t * 3 + 1)
     pen.oval(x, hy, 89, 89, SKIN)
+    hair = "#eeeeee" if age == 2 else HAIR
+    if age:  # دقن على أسفل الوجه، والفم يرسم فوقها
+        beard = "#eeeeee" if age == 2 else "#3a302a"
+        pen.d.chord([(x-78)*S, (hy-12)*S, (x+78)*S, (hy+98)*S], 20, 160, fill=beard)
+        pen.oval(x, hy+57, 30, 17, SKIN, None)
     top = [(x + 89*math.cos(math.radians(d)), hy + 89*math.sin(math.radians(d))) for d in range(192, 349, 6)]
-    pen.poly(top + [(x+55, hy-37), (x-5, hy-48), (x-60, hy-37)], HAIR, None)
+    pen.poly(top + [(x+55, hy-37), (x-5, hy-48), (x-60, hy-37)], hair, None)
+    if age:
+        for side in (-1, 1): pen.poly([(x, hy+38), (x+side*40, hy+40), (x+side*30, hy+52), (x, hy+48)], beard, None)
     look = 7 if action == "point" else 4 * math.sin(t * 0.9)
     blink = t % 3.2 > 3.05
     for side in (-1, 1):
@@ -138,7 +216,8 @@ def friend(pen, x, t, seed, action="idle", woman=False):
     SHIRT = ("#e8667a", "#8d6fd1", "#f2a93b", "#4fae6b")[seed % 4]
     HAIR = ("#6b3f22", "#202020", "#8a8a8a", "#a5561f")[seed % 4]
     character(pen, x, 1060, t + seed, "", action)
-    accessory(pen, x, t + seed, "hijab" if woman else STYLES[seed % len(STYLES)])
+    if not KIND:
+        accessory(pen, x, t + seed, "hijab" if woman else STYLES[seed % len(STYLES)])
     SHIRT, HAIR = old
 
 def wizard(pen, x, t, action="idle"):
@@ -148,6 +227,9 @@ def wizard(pen, x, t, action="idle"):
     SHIRT, PANTS = "#56378c", "#56378c"
     character(pen, x, 1060, t + 2, "", action)
     y = 1060 - 430 + 3 * math.sin((t + 2) * 3)
+    if KIND:
+        SHIRT, PANTS = old
+        return
     pen.poly([(x-45, y+55), (x+45, y+55), (x, y+150)], "#eeeeee", None)
     pen.poly([(x-105, y-45), (x+105, y-45), (x, y-230)], "#56378c")
     pen.oval(x, y-125, 14, 14, "#ffd23e", None)
@@ -359,6 +441,8 @@ def render(path, look, words, length, index=0, speech=None):
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
     side = -1 if index % 2 else 1
+    global AGE
+    AGE = max(AGE, age_of(words)) if index else age_of(words)
     cam_x, cam_z = 360.0, 1.0
     for f in range(int(length * FPS)):
         t = f / FPS
@@ -419,7 +503,7 @@ def render(path, look, words, length, index=0, speech=None):
                 frame = camera(frame, 360, 1 + 0.5 * (1 - e) ** 2)
         pen.img = frame
         pen.d = ImageDraw.Draw(pen.img)
-        pen.text(360, 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
+        pen.text(360, 1180 if KIND else 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
         ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
     ff.stdin.close()
     if ff.wait():
