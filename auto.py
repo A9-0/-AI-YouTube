@@ -23,6 +23,8 @@ def ai(payload):
     for attempt in range(4):
         try:
             d = json.loads(http(WORKER, json.dumps(payload).encode(), {"Content-Type": "application/json"})[0])
+            if d.get("writer"):
+                print("writer:", d["writer"])
             if d.get("success"):
                 return d
             raise RuntimeError(d.get("error"))
@@ -215,8 +217,23 @@ def write_stats():
                "top": [{"title": v["snippet"]["title"], "views": v["statistics"].get("viewCount", 0)} for v in top],
                "updated": datetime.now().strftime("%Y-%m-%d %H:%M")}, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
 
+def keywords(text):
+    """الكلمات المهمة بعد توحيد الحروف وحذف التشكيل وأدوات الربط"""
+    text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
+    text = re.sub("[أإآ]", "ا", text).replace("ة", "ه").replace("ى", "ي")
+    skip = {"الذي", "التي", "هذا", "هذه", "يجد", "يكتشف", "بطل", "البطل", "قصه", "عندما", "لكن", "فجاه"}
+    words = (re.sub(r"^[وف]?(ال|لل)", "", w) for w in re.findall(r"[\u0621-\u064A]+", text))
+    return {w for w in words if len(w) > 2 and w not in skip}
+
 def repeated(topic, old):
-    return any(difflib.SequenceMatcher(None, topic, o).ratio() > 0.6 for o in old)
+    new = keywords(topic)
+    for o in old:
+        seen = keywords(o)
+        if difflib.SequenceMatcher(None, topic, o).ratio() > 0.6:
+            return True
+        if new and seen and len(new & seen) / min(len(new), len(seen)) >= 0.5 and len(new & seen) >= 2:
+            return True
+    return False
 
 # أنواع القصص بالتناوب، ضمن المسموح في قوانين القناة
 # أنواع المغامرات الخيالية: الوصف ثم كلمات تعرّف بها على نجاح كل نوع في القناة
@@ -293,6 +310,25 @@ def blocked(text, extra=()):
 STRICT = (" | مراجعة صارمة: ارفض السيناريو إذا كان فيه أي شك في مخالفة الإسلام أو الآداب أو قوانين القناة أو سياسة يوتيوب، "
           "مثل السحر أو ادعاء الغيب أو الخلق أو الشرك أو الرومانسية أو الألفاظ البذيئة أو العنف المؤذي أو عقوق الوالدين")
 
+# بنك القصص: stories.txt ، كل قصة تبدأ بسطر "=== العنوان" (والطويلة "=== طويل: العنوان")
+def next_story(history, long):
+    if not os.path.exists("stories.txt"):
+        return None
+    text = open("stories.txt", encoding="utf-8-sig").read().replace("\u200b", "")
+    for block in re.split(r"(?m)^\s*===", text)[1:]:
+        head, _, body = block.partition("\n")
+        is_long = head.strip().startswith("طويل")
+        title = re.sub(r"^\s*طويل\s*[:：]?", "", head).strip()[:100]
+        if title and body.strip() and is_long == long and title not in history:
+            return title, to_scenes(body)
+    return None
+
+def to_scenes(body):
+    body = re.sub(r"\([^)]*\)", "", body)  # وصف النبرة لا يُنطق
+    lines = [x.strip() for x in body.splitlines() if x.strip() and not re.match(r"^(الجزء|المشهد)\s+\S+\s*[:：]?$", x.strip())]
+    size = max(1, -(-len(lines) // 14))
+    return "\n".join(f"المشهد {n + 1}\nالكلام: " + " ".join(lines[i:i + size]) for n, i in enumerate(range(0, len(lines), size)))
+
 def main():
     global AUTH
     AUTH = {"Authorization": "Bearer " + token()}
@@ -322,28 +358,40 @@ def main():
     for v in sorted(videos, key=per_day, reverse=True)[:3]:
         print("top:", v["snippet"]["title"], v["statistics"].get("viewCount", 0))
     ranked = [v["snippet"]["title"] for v in sorted((v for v in videos if v["status"]["privacyStatus"] == "public"), key=per_day, reverse=True)]
-    trending = []
-    try:
-        after = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        q = urllib.parse.quote("قصص خيالية مغامرات انيميشن")
-        trending = [x["snippet"]["title"] for x in get(f"search?part=snippet&type=video&order=viewCount&maxResults=15&relevanceLanguage=ar&q={q}&publishedAfter={after}")["items"]]
-    except Exception as e:
-        print("trending skipped:", e)
-    ideas = ai({"action": "ideas", "rules": rules, "old": (history + [v["snippet"]["title"] for v in videos])[-60:],
-                "best": ranked[:5], "weak": ranked[-3:] if len(ranked) > 7 else [], "trending": trending})["text"]
-    ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
-    script = None
-    for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
-        draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
-        word = blocked(draft, banned)
-        if word:
-            print("blocked word:", word)
-            continue
-        # مراجعتان: العادية ثم الصارمة، ولازم ينجح في الاثنتين
-        if all(ai({"action": "review", "rules": r2, "script": draft})["pass"] for r2 in (rules, STRICT + " | " + rules)):
-            script = draft
-            break
-        print("rejected by review:", topic)
+    trending, script, own = [], None, None
+    story = next_story(history, long)
+    if story:
+        # قصتك أولاً، وتمر على نفس فلتر الكلمات والمراجعة الصارمة
+        topic, draft = story
+        word = blocked(topic + " " + draft, banned)
+        if not word and ai({"action": "review", "rules": STRICT + " | " + rules.split(" | نوع هذه المرة")[0], "script": draft})["pass"]:
+            script, own = draft, topic
+            print("story from bank:", topic)
+        else:
+            raise SystemExit(f"قصتك «{topic}» لم تجتز القوانين {word or ''}، عدّلها أو احذفها من stories.txt")
+    else:
+        trending = []
+        try:
+            after = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            q = urllib.parse.quote("قصص خيالية مغامرات انيميشن")
+            trending = [x["snippet"]["title"] for x in get(f"search?part=snippet&type=video&order=viewCount&maxResults=15&relevanceLanguage=ar&q={q}&publishedAfter={after}")["items"]]
+        except Exception as e:
+            print("trending skipped:", e)
+        ideas = ai({"action": "ideas", "rules": rules, "old": (history + [v["snippet"]["title"] for v in videos])[-60:],
+                    "best": ranked[:5], "weak": ranked[-3:] if len(ranked) > 7 else [], "trending": trending})["text"]
+        ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
+        script = None
+        for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
+            draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
+            word = blocked(draft, banned)
+            if word:
+                print("blocked word:", word)
+                continue
+            # مراجعتان: العادية ثم الصارمة، ولازم ينجح في الاثنتين
+            if all(ai({"action": "review", "rules": r2, "script": draft})["pass"] for r2 in (rules, STRICT + " | " + rules)):
+                script = draft
+                break
+            print("rejected by review:", topic)
     if not script:
         raise SystemExit("لا يوجد سيناريو اجتاز القوانين، لن يُنشر شيء.")
     sprite = None
@@ -358,6 +406,9 @@ def main():
 
     meta = ai({"action": "metadata", "script": script, "tags": sorted(set(re.findall(r"#\w+", " ".join(trending))))[:15]})["text"].strip().split("\n")
     title = re.sub(r"[*#<>{}\\]|العنوان\s*:", "", meta[0]).strip()[:100] or topic[:100]
+    title = own or title
+    if not own and repeated(title, history + [v["snippet"]["title"] for v in videos]):
+        raise SystemExit("العنوان مكرر، لن يُنشر شيء: " + title)
     if blocked(title, banned):
         raise SystemExit("العنوان مخالف، لن يُنشر شيء.")
     desc = HASHTAGS + (" #shorts" if short else "")  # الوصف هاشتاجات فقط بدون شرح القصة
