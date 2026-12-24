@@ -162,6 +162,7 @@ def build_video(scripts, refs, sprite=None):
         except ImportError:
             subprocess.run("sudo apt-get install -y python3-pil libraqm0", shell=True, check=True)
         import puppet
+        puppet.KIND = puppet.kind_of(" ".join(scripts))  # بشر أو جماد
         puppet.HOOK = " ".join(re.split(r"[.!؟?،…]", spoken(scripts[0]))[0].split()[:4])
     for i, scene in enumerate(scripts):
         words = spoken(scene)
