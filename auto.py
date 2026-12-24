@@ -89,7 +89,7 @@ def next_slot(videos):
         day += 1
 
 def scenes_of(script):
-    head = re.compile(r"^(?:#+\s*)?(?:المشهد\s*(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|\d+)|scene\s*\d+|المقدمة|الخاتمة|المشهد الختامي)", re.I)
+    head = re.compile(r"^(?:#+\s*)?(?:المشهد\s*(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)|scene\s*\d+|المقدمة|الخاتمة|المشهد الختامي)", re.I)
     scenes = []
     for line in script.splitlines():
         if head.match(line.replace("*", "").strip()):
@@ -97,7 +97,7 @@ def scenes_of(script):
         elif scenes:
             scenes[-1] += line + "\n"
     scenes = [s.strip() for s in scenes if s.strip()]
-    return (scenes or [p for p in script.split("\n\n") if p.strip()])[:8]
+    return (scenes or [p for p in script.split("\n\n") if p.strip()])[:14]
 
 def spoken(text):
     m = re.search(r"(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات)|$)", text)
@@ -247,6 +247,52 @@ def pick_genre(videos):
 
 import random
 
+# تقسيم الفيديو الطويل إلى 3 أجزاء شورتس (القص عند نهاية المشاهد)
+def clip_ranges(durations, count=3):
+    total, t, cuts = sum(durations), 0, [0]
+    for d in durations[:-1]:
+        t += d
+        if len(cuts) < count and t >= total * len(cuts) / count - 0.01:
+            cuts.append(t)
+    return list(zip(cuts, cuts[1:] + [total]))
+
+def upload_clips(title, desc, kids):
+    global AUTH
+    parts = []
+    while os.path.exists(f"p{len(parts)}.mp4"):
+        parts.append(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                                    "-of", "csv=p=0", f"p{len(parts)}.mp4"])))
+    for n, (start, end) in enumerate(clip_ranges(parts), 1):
+        try:
+            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, 179):.2f}", "-i", "video.mp4",
+                "-vf", "crop=406:720,scale=720:1280", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "clip.mp4")
+            AUTH = {"Authorization": "Bearer " + token()}
+            when = next_slot(channel_videos())
+            body = {"snippet": {"title": f"{title[:80]} | الجزء {n}", "description": desc + " #shorts"},
+                    "status": {"privacyStatus": "private", "publishAt": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                               "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": True}}
+            _, headers = http(UP + "videos?uploadType=resumable&part=snippet,status", json.dumps(body).encode(),
+                              {**AUTH, "Content-Type": "application/json"})
+            http(headers["Location"], open("clip.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
+            print("clip", n, "publishes at", when)
+        except Exception as e:
+            print("clip", n, "failed:", e)
+
+# فلتر ثابت لا يعتمد على الذكاء الاصطناعي: أي كلمة منها تمنع النشر
+BLOCKED = ("سحر|سحرة|ساحر|ساحرة|شعوذة|مشعوذ|تعويذة|عراف|عرافة|تنجيم|أبراج|صنم|أصنام|آلهة|إلهة|خمر|خمرة|قمار|مخدرات|"
+           "عشيق|عشيقة|حبيبتي|غرام|قبلني|قبلها|عاري|عارية|انتحار|انتحر|ذبح|دماء|جثة|كفر|شيطاني")
+
+def blocked(text, extra=()):
+    text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
+    for word in BLOCKED.split("|") + [x for x in extra if x]:
+        m = re.search(r"(?<![\u0621-\u064A])[وفبل]?(?:ال|لل)?" + re.escape(word) + r"(?![\u0621-\u064A])", text)
+        if m:
+            return m.group(0)
+    return None
+
+STRICT = (" | مراجعة صارمة: ارفض السيناريو إذا كان فيه أي شك في مخالفة الإسلام أو الآداب أو قوانين القناة أو سياسة يوتيوب، "
+          "مثل السحر أو ادعاء الغيب أو الخلق أو الشرك أو الرومانسية أو الألفاظ البذيئة أو العنف المؤذي أو عقوق الوالدين")
+
 def main():
     global AUTH
     AUTH = {"Authorization": "Bearer " + token()}
@@ -260,15 +306,18 @@ def main():
     banned = [x.strip() for x in re.split(r"[\n,،;؛]+", r.get("forbidden", "")) if x.strip()]
     AUTH = {"Authorization": "Bearer " + token()}
     videos = channel_videos()
-    genre = pick_genre(videos)
+    long = "long" in sys.argv  # الطويل: مغامرة من 3 أجزاء
+    genre = "مغامرة خيالية من 3 أجزاء" if long else pick_genre(videos)
     print("genre:", genre)
     rules += f" | نوع هذه المرة إجباري: {genre}. غيّر الشخصيات والمكان والبداية والنهاية عن العناوين السابقة"
-    rules += (" | حكاية خيالية للمتعة فقط (لا علوم ولا اختراعات ولا معلومات). يحكيها البطل بنفسه: بداية مشوقة من أول جملة، مشكلة، تصاعد، مواجهة، ونهاية عادلة سعيدة"
+    rules += (" | حكاية خيالية للمتعة فقط (لا علوم ولا اختراعات ولا معلومات). يحدث فيها أشياء عجيبة: مدينة كل أهلها سيارات أو يلعبون لعبة غريبة | يحكيها البطل بنفسه للناس: بداية مشوقة من أول جملة، مشكلة، تصاعد، مواجهة، ونهاية عادلة سعيدة"
               " | التزام بالآداب الإسلامية: ممنوع السحر والسحرة والشعوذة وادعاء علم الغيب والآلهة والشرك والسخرية من الدين، وممنوع الرومانسية والعري والألفاظ البذيئة. القوى خيال بطولي فقط")
     rules += " | أسلوب قصة القوة الخارقة فقط (حماس ومغامرة) وليس أحداثها: ممنوع تكرار العمر 13 وقوى العناصر الخمس والمتنمر والمعلم المقنع والضباب. اخترع قدرة وعالماً وشخصيات ومشكلة ونهاية جديدة"
     rules += (" | سياسة يوتيوب: محتوى أصلي لا ينسخ غيره، بدون شخصيات أو أفلام أو أغانٍ مملوكة، بدون أخبار أو نصائح طبية أو مالية"
               " أو أشخاص حقيقيين، بدون عنف مؤذٍ أو محتوى صادم، العنوان يطابق القصة ولا يضلل، ولكل قصة أحداث ودرس أو فكرة خاصة بها")
-    rules += (" | قصة تفاعلية وليست سرداً: أغلب الكلام حوار بين البطل وشخصية أخرى، يبدأ كلام البطل بـ(قلت:) وكلام غيره بـ(قال:)، وفي كل مشهد فعل يحدث ورد فعل عليه، وتنتهي بسؤال قصير للمشاهد")
+    rules += (" | لا تكتب وصف النبرة بين أقواس داخل الكلام | قصة تفاعلية وليست سرداً: أغلب الكلام حوار بين البطل وشخصية أخرى، يبدأ كلام البطل بـ(قلت:) وكلام غيره بـ(قال:)، وفي كل مشهد فعل يحدث ورد فعل عليه، وتنتهي بسؤال قصير للمشاهد")
+    if long:
+        rules += " | القصة 3 أجزاء متساوية: (1) البطل يكتشف المشكلة، (2) يتعلم ويستعد، (3) المواجهة والنهاية. كل جزء ينتهي بموقف يشوق للتالي"
     print("channel:", get("channels?part=statistics&mine=true")["items"][0]["statistics"])
     for v in sorted(videos, key=per_day, reverse=True)[:3]:
         print("top:", v["snippet"]["title"], v["statistics"].get("viewCount", 0))
@@ -286,7 +335,12 @@ def main():
     script = None
     for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
         draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
-        if ai({"action": "review", "rules": rules, "script": draft})["pass"]:
+        word = blocked(draft, banned)
+        if word:
+            print("blocked word:", word)
+            continue
+        # مراجعتان: العادية ثم الصارمة، ولازم ينجح في الاثنتين
+        if all(ai({"action": "review", "rules": r2, "script": draft})["pass"] for r2 in (rules, STRICT + " | " + rules)):
             script = draft
             break
         print("rejected by review:", topic)
@@ -304,6 +358,8 @@ def main():
 
     meta = ai({"action": "metadata", "script": script, "tags": sorted(set(re.findall(r"#\w+", " ".join(trending))))[:15]})["text"].strip().split("\n")
     title = re.sub(r"[*#<>{}\\]|العنوان\s*:", "", meta[0]).strip()[:100] or topic[:100]
+    if blocked(title, banned):
+        raise SystemExit("العنوان مخالف، لن يُنشر شيء.")
     desc = HASHTAGS + (" #shorts" if short else "")  # الوصف هاشتاجات فقط بدون شرح القصة
     ass("t.ass", [(0, 5, title)], 80, 60)
     base = "[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
