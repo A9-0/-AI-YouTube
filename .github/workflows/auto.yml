@@ -1,5 +1,8 @@
 name: AI YouTube Auto
 on:
+  push:
+    branches: [main]
+    paths: ["inbox/followers/**"]
   schedule:
     - cron: "0 7,13 * * *"
     - cron: "30 */6 * * *"
@@ -17,13 +20,15 @@ concurrency: auto
 jobs:
   video:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 350
     env:
       TZ: Africa/Cairo
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python3 auto.py ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }} ${{ (github.event.schedule == '0 15 * * 5' || inputs.long) && 'long' || '' }}
+      - run: python3 auto.py ${{ github.event_name == 'push' && 'followers' || '' }} ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }} ${{ (github.event.schedule == '0 15 * * 5' || inputs.long) && 'long' || '' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -32,5 +37,6 @@ jobs:
         if: always()
         run: |
           git config user.name bot && git config user.email bot@users.noreply.github.com
-          for f in stats.json history.json; do [ -f $f ] && git add $f; done
+          for f in stats.json history.json; do [ -f $f ] && git add $f; done || true
+          git add -A inbox 2>/dev/null || true
           git diff --cached --quiet || (git commit -m "update data" && git pull --rebase && git push)
