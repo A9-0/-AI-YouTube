@@ -345,6 +345,14 @@ def to_scenes(body):
     size = max(1, -(-len(lines) // 14))
     return "\n".join(f"المشهد {n + 1}\nالكلام: " + " ".join(lines[i:i + size]) for n, i in enumerate(range(0, len(lines), size)))
 
+def optional(payload):
+    """مرحلة تحسين اختيارية: لو فشلت نكمل بدونها"""
+    try:
+        return ai(payload)
+    except Exception as e:
+        print(payload["action"], "skipped:", str(e)[:200])
+        return {}
+
 def main():
     global AUTH
     AUTH = {"Authorization": "Bearer " + token()}
@@ -396,9 +404,15 @@ def main():
         ideas = ai({"action": "ideas", "rules": rules, "old": (history + [v["snippet"]["title"] for v in videos])[-60:],
                     "best": ranked[:5], "weak": ranked[-3:] if len(ranked) > 7 else [], "trending": trending})["text"]
         ideas = [re.sub(r"^[\d\-.\s)]+", "", x.replace("*", "")).strip()[:400] for x in ideas.splitlines()]
-        script = None
-        for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:5]:
-            draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules})["script"]
+        script, backup = None, None
+        for topic in [x for x in ideas if x and not repeated(x, history + [v["snippet"]["title"] for v in videos]) and not any(b.lower() in x.lower() for b in banned)][:3]:
+            outline = optional({"action": "outline", "topic": topic, "rules": rules}).get("text", "")
+            draft = ai({"topic": topic, "style": genre, "duration": 240 if "long" in sys.argv else 110, "rules": rules, "outline": outline})["script"]
+            edited = optional({"action": "polish", "script": draft, "rules": rules})
+            score = edited.get("score")
+            if edited.get("script") and len(edited["script"]) > len(draft) * 0.7:
+                draft = edited["script"]
+            print("story score:", score)
             count = sum(len(spoken(x).split()) for x in scenes_of(draft))
             if long and count < 340:  # أقل من 3 دقائق تقريباً
                 print("too short for long video:", count, "words")
@@ -410,9 +424,15 @@ def main():
             # مراجعة سلامة بعد فلتر الكلمات
             safety = STRICT + f" | الممنوع: {r.get('forbidden', '')} | {r.get('extra', '')}"
             if ai({"action": "review", "rules": safety, "script": draft})["pass"]:
-                script = draft
-                break
+                if score is None or score >= 7:
+                    script = draft
+                    break
+                if not backup or score > backup[0]:
+                    backup = (score, draft, topic)  # نحتفظ بأفضل قصة ضعيفة
+                continue
             print("rejected by review:", topic)
+        if not script and backup:
+            _, script, topic = backup
     if not script:
         raise SystemExit("لا يوجد سيناريو اجتاز القوانين، لن يُنشر شيء.")
     sprite = None
