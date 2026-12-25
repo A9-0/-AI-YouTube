@@ -239,7 +239,6 @@ def character(pen, x, ground, t, mood="", action="talk"):
         else:
             pen.oval(ex, ey, 19, 19, "white")
             pen.oval(ex + look, ey + 1, 11, 11, "#222222", None)  # لون العين ثابت
-            pen.oval(ex + look + 4, ey - 4, 4, 4, "white", None)  # لمعة العين
         if action == "shock" or JUMP > 5:  # حواجب مرفوعة
             pen.line([(ex-16, ey-32), (ex, ey-37), (ex+16, ey-32)], HAIR, 5)
         elif mood == "sad":
