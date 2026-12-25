@@ -102,8 +102,14 @@ def scenes_of(script):
     return (scenes or [p for p in script.split("\n\n") if p.strip()])[:14]
 
 def spoken(text):
-    m = re.search(r"(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات)|$)", text)
-    return re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", m.group(1) if m else text)).strip()
+    """الكلام الذي يُقال فقط: بدون مؤثرات أو حركات أو وصف"""
+    stop = r"الحركة|المؤثرات|مؤثرات|وصف|الكاميرا|عنوان المشهد|المشهد\s*\S+\s*[:：]?\s*$|^\s*[\d.\-)*# ]*(الصوت|صوت)\b"
+    m = re.findall(r"(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات|وصف|الكاميرا)|\n\s*[\d.\-)*# ]*المشهد|$)", text)
+    body = "\n".join(m) if m else text
+    body = re.sub(r"\([^)]*\)|\[[^\]]*\]|（[^）]*）", " ", body)
+    body = re.sub(r"\*[^*\n]{0,60}(صوت|مؤثر|موسيقى)[^*\n]{0,60}\*", " ", body)
+    lines = [x for x in body.splitlines() if not re.search(stop, x.strip())]
+    return re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", " ".join(lines))).strip()
 
 def save(data_url, path):
     with open(path, "wb") as f:
@@ -180,16 +186,16 @@ def build_video(scripts, refs, sprite=None):
     for i, scene in enumerate(scripts):
         words = spoken(scene)
         if PUPPET:
+            puppet.LAND = not short  # الطويل بالعرض
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
-            if not short:
-                # الطويل: نفس الرسم في المنتصف على خلفية مموهة (بدون صور ذكاء اصطناعي)
-                run("-i", f"a{i}.mp4", "-filter_complex",
-                    "[0:v]split[a][b];[a]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,boxblur=20[bg];"
-                    "[b]scale=-2:720[fg];[bg][fg]overlay=(W-w)/2:0", "-c:v", "libx264", "-pix_fmt", "yuv420p", "w.mp4")
-                os.replace("w.mp4", f"a{i}.mp4")
             run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", "-filter_complex", "[1:a]apad[a]", "-map", "0:v", "-map", "[a]",
                 "-t", f"{lengths[i]:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
             parts.append(f"file 'p{i}.mp4'")
+            if not short:
+                # نسخة طولية من نفس المشهد للشورتس
+                puppet.LAND = False
+                puppet.render(f"v{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
+                run("-i", f"v{i}.mp4", "-i", f"p{i}.mp4", "-map", "0:v", "-map", "1:a", "-c", "copy", f"q{i}.mp4")
             print("scene", i + 1, "done")
             continue
         # مع الشخصية المقصوصة: خلفية فقط ثم نحرك الشخصية فوقها
@@ -220,6 +226,9 @@ def build_video(scripts, refs, sprite=None):
         print("scene", i + 1, "done")
     open("list.txt", "w").write("\n".join(parts))
     run("-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "video.mp4")
+    if PUPPET and not short:
+        open("tall.txt", "w").write("\n".join(f"file 'q{i}.mp4'" for i in range(len(scripts))))
+        run("-f", "concat", "-safe", "0", "-i", "tall.txt", "-c", "copy", "vertical.mp4")
     return short
 
 def load(path, default):
@@ -288,7 +297,7 @@ def clip_ranges(durations, count=3):
             cuts.append(t)
     return list(zip(cuts, cuts[1:] + [total]))
 
-def upload_clips(title, desc, kids):
+def upload_clips(title, desc, kids, hook="", look=""):
     global AUTH
     parts = []
     while os.path.exists(f"p{len(parts)}.mp4"):
@@ -296,8 +305,8 @@ def upload_clips(title, desc, kids):
                                                     "-of", "csv=p=0", f"p{len(parts)}.mp4"])))
     for n, (start, end) in enumerate(clip_ranges(parts), 1):
         try:
-            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, 179):.2f}", "-i", "video.mp4",
-                "-vf", "crop=406:720,scale=720:1280", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "clip.mp4")
+            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, 179):.2f}", "-i", "vertical.mp4" if os.path.exists("vertical.mp4") else "video.mp4",
+                *([] if os.path.exists("vertical.mp4") else ["-vf", "crop=406:720,scale=720:1280"]), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "clip.mp4")
             AUTH = {"Authorization": "Bearer " + token()}
             when = next_slot(channel_videos())
             body = {"snippet": {"title": f"{title[:80]} | الجزء {n}", "description": desc + " #shorts"},
@@ -305,8 +314,13 @@ def upload_clips(title, desc, kids):
                                "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": True}}
             _, headers = http(UP + "videos?uploadType=resumable&part=snippet,status", json.dumps(body).encode(),
                               {**AUTH, "Content-Type": "application/json"})
-            http(headers["Location"], open("clip.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
+            _clip, _ = http(headers["Location"], open("clip.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
             print("clip", n, "publishes at", when)
+            if PUPPET:
+                import puppet
+                puppet.thumbnail("clip.jpg", hook, title, look, part=n)
+                vid = json.loads(_clip)["id"]
+                http(UP + "thumbnails/set?uploadType=media&videoId=" + vid, open("clip.jpg", "rb").read(), {**AUTH, "Content-Type": "image/jpeg"})
         except Exception as e:
             print("clip", n, "failed:", e)
 
@@ -441,8 +455,6 @@ def main():
         save(cfg["sprite"], sprite)
     short = build_video(scenes_of(script), cfg["references"], sprite)
     if PUPPET:
-        # الصورة المصغرة من أول مشهد متحرك
-        run("-ss", "1", "-i", "p0.mp4", "-frames:v", "1", "-f", "image2", "-c:v", "png", "s0.img")
         sprite = None
 
     meta = ai({"action": "metadata", "script": script, "tags": sorted(set(re.findall(r"#\w+", " ".join(trending))))[:15]})["text"].strip().split("\n")
@@ -453,11 +465,20 @@ def main():
     if blocked(title, banned):
         raise SystemExit("العنوان مخالف، لن يُنشر شيء.")
     desc = HASHTAGS + (" #shorts" if short else "")  # الوصف هاشتاجات فقط بدون شرح القصة
-    ass("t.ass", [(0, 5, title)], 80, 60)
-    base = "[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
-    if sprite:
-        base += "[bg];[1:v]scale=-2:560[c];[bg][c]overlay=60:H-h"
-    run("-i", "s0.img", *(["-i", sprite] if sprite else []), "-filter_complex", base + ",subtitles=t.ass", "-frames:v", "1", "-q:v", "4", "thumb.jpg")
+    hook, look = "", visual(scenes_of(script)[0])
+    if PUPPET:
+        import puppet
+        hook = optional({"action": "hook", "script": script[:4000], "title": title}).get("text", "")
+        hook = re.sub(r'[*#"«»\n]', " ", hook).strip()
+        if not hook or len(hook.split()) > 6 or blocked(hook, banned):
+            hook = " ".join(re.split(r"[.!؟?،…]", spoken(scenes_of(script)[0]))[0].split()[:4])
+        puppet.thumbnail("thumb.jpg", hook, title, look, land=not short)
+    else:
+        ass("t.ass", [(0, 5, title)], 80, 60)
+        base = "[0:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
+        if sprite:
+            base += "[bg];[1:v]scale=-2:560[c];[bg][c]overlay=60:H-h"
+        run("-i", "s0.img", *(["-i", sprite] if sprite else []), "-filter_complex", base + ",subtitles=t.ass", "-frames:v", "1", "-q:v", "4", "thumb.jpg")
 
     AUTH = {"Authorization": "Bearer " + token()}
     when = next_slot(channel_videos())
@@ -475,7 +496,7 @@ def main():
     except Exception as e:
         print("thumbnail failed:", e)
     if not short:
-        upload_clips(title, desc, bool(cfg.get("kids")))
+        upload_clips(title, desc, bool(cfg.get("kids")), hook, look)
 
 if __name__ == "__main__":
     main()
