@@ -137,6 +137,33 @@ hr{border:0;border-top:1px solid #34425c;margin:20px 0}
 </div>
 
 <div class="card">
+<h2>📚 رفع القصص (PDF)</h2>
+<style>
+.split{display:flex;border:1px solid #34425c;border-radius:14px}
+.split>div{flex:1;min-width:0;padding:12px}
+.split>div+div{border-right:2px solid #e52b35}
+.split h3{text-align:center;margin:0 0 10px}
+</style>
+<label>كلمة السر</label>
+<input type="password" id="uploadPassword" autocomplete="off">
+<div class="split">
+<div>
+<h3>👥 قصص المتابعين</h3>
+<input type="file" id="followersPdf" accept="application/pdf">
+<p class="muted">بتنزل كل سبت الساعة 6 مساءً</p>
+<p class="message" id="followersStatus"></p>
+</div>
+<div>
+<h3>📖 قصص</h3>
+<input type="file" id="booksPdf" accept="application/pdf">
+<p class="muted">بتنزل بترتيب الملف</p>
+<p class="message" id="booksStatus"></p>
+</div>
+</div>
+<p class="muted">في الملف: أول سطر العنوان وتحته القصة، وبين كل قصتين سطر فيه ---</p>
+</div>
+
+<div class="card">
 <h2>📊 إحصائيات القناة</h2>
 <div id="statsBox" class="muted">تظهر بعد أول تشغيل تلقائي.</div>
 </div>
@@ -1560,6 +1587,45 @@ const add=t=>{const p=document.createElement("p");p.textContent=t;box.appendChil
 add("المشتركين: "+s.subscribers);add("إجمالي المشاهدات: "+s.views);add("عدد الفيديوهات: "+s.videos);
 s.top.forEach(v=>add("▶ "+v.title+" — "+v.views+" مشاهدة"));add("آخر تحديث: "+s.updated);
 }).catch(()=>{});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// رفع القصص عن طريق نفس الـ Worker
+const UPLOAD_URL="https://ai-youtube.mohamedail656t.workers.dev/";
+
+["followers","books"].forEach(kind=>{
+const input=document.getElementById(kind+"Pdf");
+const note=text=>{document.getElementById(kind+"Status").textContent=text;};
+input.addEventListener("change",async()=>{
+const file=input.files[0];if(!file)return;
+const password=document.getElementById("uploadPassword").value;
+if(!password){input.value="";return note("اكتب كلمة السر الأول وبعدين اختار الملف.");}
+try{
+note("جاري قراءة الملف...");
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+let raw="";
+for(let n=1;n<=pdf.numPages;n++){
+const content=await (await pdf.getPage(n)).getTextContent();
+raw+=content.items.map(i=>i.str+(i.hasEOL?"\n":"")).join("")+"\n";
+}
+const stories=raw.normalize("NFKC").split(/^\s*(?:-{3,}|={3,})/m).map(block=>{
+const lines=block.trim().split("\n");
+const title=(lines[0]||"").replace(/^\s*العنوان\s*[:：]\s*/,"").trim();
+const text=lines.slice(1).join("\n").replace(/^\s*القصة\s*[:：]\s*/,"").trim();
+return {title:title.slice(0,90),text:text};
+}).filter(s=>s.title&&s.text);
+if(!stories.length)throw new Error("ملقتش عنوان وقصة. لو الملف صور مش هيتقري.");
+note("جاري الرفع...");
+const res=await fetch(UPLOAD_URL,{method:"POST",headers:{"Content-Type":"application/json"},
+body:JSON.stringify({action:"upload",password,kind,stories})});
+if(!res.ok)throw new Error(res.status===401?"كلمة السر غلط":"خطأ "+res.status);
+note("تم رفع "+stories.length+" قصة:\n"+stories.map(s=>"• "+s.title).join("\n"));
+document.getElementById(kind+"Status").style.whiteSpace="pre-line";
+}catch(err){note("فشل: "+err.message);}
+input.value="";
+});
+});
 </script>
 </body>
 </html>
