@@ -1,4 +1,4 @@
-import array, base64, difflib, io, wave, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import array, glob, base64, difflib, io, wave, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 WORKER = "https://ai-youtube.mohamedail656t.workers.dev/"
@@ -9,6 +9,10 @@ HOURS = [12, 13, 15, 17, 19, 20, 21, 22, 23]
 ACT = True
 # True: رسوم متحركة 2D (رأس ويدين منفصلين). False: صور الذكاء الاصطناعي
 PUPPET = True
+SHORT_MAX = 180   # أقصى مدة للشورتس (ثانية)
+PART_LEN = 120    # جزء لكل دقيقتين، وأقل عدد جزئين
+OUTRO = ("ودي كانت قصة من قصص المتابعين. لو عايز قصتك تظهر، حط لايك واشتراك، "
+         "واكتب قصتك في التعليقات، وأول واحد قصته هتظهر.")
 
 def http(url, data=None, headers=None, method=None):
     headers = {"User-Agent": "ai-youtube-bot", **(headers or {})}
@@ -134,6 +138,19 @@ def visual(text):
     return (m.group(1) if m else text).replace("*", "").strip()
 
 def voices(texts):
+    batches, size = [[]], 0
+    for t in texts:
+        if batches[-1] and size + len(t) + 2 > 9000:
+            batches.append([])
+            size = 0
+        batches[-1].append(t)
+        size += len(t) + 2
+    lengths = []
+    for batch in batches:
+        lengths += voice_batch(batch, len(lengths))
+    return lengths
+
+def voice_batch(texts, first):
     # طلب صوت واحد للفيديو كله (الحد المجاني قليل)، ثم نقسمه عند أهدأ نقطة
     raw = base64.b64decode(ai({"action": "tts", "text": "\n\n".join(texts)})["audio"].split(",", 1)[1])
     if raw[:4] == b"RIFF":
@@ -163,16 +180,18 @@ def voices(texts):
         cuts.append(best[0] if best else min(max(guess, cuts[-1] + rate), len(pcm)))
     cuts.append(len(pcm))
     for i, (x, y) in enumerate(zip(cuts, cuts[1:])):
-        with wave.open(f"s{i}.wav", "wb") as f:
+        with wave.open(f"s{first + i}.wav", "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes(pcm[x:y].tobytes())
     return [(y - x) / rate for x, y in zip(cuts, cuts[1:])]
 
 def build_video(scripts, refs, sprite=None):
+    for old in glob.glob("p[0-9]*.mp4") + glob.glob("q[0-9]*.mp4") + glob.glob("vertical.mp4"):
+        os.remove(old)  # بقايا الفيديو السابق
     speech = voices([spoken(s) for s in scripts])
     lengths = [x + 0.5 for x in speech]
     pad = max(0, 60 - sum(lengths)) / len(lengths)
     lengths = [x + pad for x in lengths]
-    short = sum(lengths) <= 150
+    short = sum(lengths) <= SHORT_MAX
     W, H = (720, 1280) if short else (1280, 720)
     parts = []
     if PUPPET:
@@ -229,6 +248,10 @@ def build_video(scripts, refs, sprite=None):
     if PUPPET and not short:
         open("tall.txt", "w").write("\n".join(f"file 'q{i}.mp4'" for i in range(len(scripts))))
         run("-f", "concat", "-safe", "0", "-i", "tall.txt", "-c", "copy", "vertical.mp4")
+    for name in ("video.mp4", "vertical.mp4"):  # مستوى الصوت القياسي
+        if os.path.exists(name):
+            run("-i", name, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-ar", "44100", "loud.mp4")
+            os.replace("loud.mp4", name)
     return short
 
 def load(path, default):
@@ -288,27 +311,31 @@ def pick_genre(videos):
 
 import random
 
-# تقسيم الفيديو الطويل إلى 3 أجزاء شورتس (القص عند نهاية المشاهد)
-def clip_ranges(durations, count=3):
-    total, t, cuts = sum(durations), 0, [0]
-    for d in durations[:-1]:
-        t += d
-        if len(cuts) < count and t >= total * len(cuts) / count - 0.01:
-            cuts.append(t)
+# تقسيم الفيديو الطويل إلى أجزاء شورتس متساوية: أقل من 6 دقائق جزئين، و6 دقائق 3 أجزاء، وهكذا
+def clip_ranges(total, quiet=()):
+    count = max(2, int((total + 1) // PART_LEN))  # +1 لفروق الثواني
+    cuts = [0]
+    for n in range(1, count):
+        aim = total * n / count
+        near = [q for q in quiet if abs(q - aim) <= 3]  # القص عند سكتة قريبة
+        cuts.append(min(near, key=lambda q: abs(q - aim)) if near else aim)
     return list(zip(cuts, cuts[1:] + [total]))
 
-def upload_clips(title, desc, kids, hook="", look=""):
+def silences(path):
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-vn", "-af", "silencedetect=noise=-35dB:d=0.25", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    return [float(x) - 0.12 for x in re.findall(r"silence_end: ([\d.]+)", log)]
+
+def upload_clips(title, desc, kids, hook="", look="", start_at=None):
     global AUTH
-    parts = []
-    while os.path.exists(f"p{len(parts)}.mp4"):
-        parts.append(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                                    "-of", "csv=p=0", f"p{len(parts)}.mp4"])))
-    for n, (start, end) in enumerate(clip_ranges(parts), 1):
+    source = "vertical.mp4" if os.path.exists("vertical.mp4") else "video.mp4"
+    total = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source]))
+    for n, (start, end) in enumerate(clip_ranges(total, silences(source)), 1):
         try:
-            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, 179):.2f}", "-i", "vertical.mp4" if os.path.exists("vertical.mp4") else "video.mp4",
+            run("-ss", f"{start:.2f}", "-t", f"{min(end - start, SHORT_MAX - 1):.2f}", "-i", "vertical.mp4" if os.path.exists("vertical.mp4") else "video.mp4",
                 *([] if os.path.exists("vertical.mp4") else ["-vf", "crop=406:720,scale=720:1280"]), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "clip.mp4")
             AUTH = {"Authorization": "Bearer " + token()}
-            when = next_slot(channel_videos())
+            when = start_at + timedelta(hours=2 * n) if start_at else next_slot(channel_videos())
             body = {"snippet": {"title": f"{title[:80]} | الجزء {n}", "description": desc + " #shorts"},
                     "status": {"privacyStatus": "private", "publishAt": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                                "selfDeclaredMadeForKids": kids, "containsSyntheticMedia": True}}
@@ -359,6 +386,74 @@ def to_scenes(body):
     size = max(1, -(-len(lines) // 14))
     return "\n".join(f"المشهد {n + 1}\nالكلام: " + " ".join(lines[i:i + size]) for n, i in enumerate(range(0, len(lines), size)))
 
+# قصص مرفوعة من الصفحة: inbox/followers و inbox/books
+def queue(kind):
+    for path in sorted(glob.glob(f"inbox/{kind}/*.json")):
+        data = load(path, {})
+        for n, story in enumerate(data.get("stories", [])):
+            yield path, data, n, story
+
+def scenes_text(body, outro=""):
+    """يقسم القصة كما هي إلى مشاهد من جمل كاملة، بدون إعادة كتابتها"""
+    scenes, part = [], ""
+    for sentence in re.split(r"(?<=[.!؟?…])\s+|\n+", body):
+        part = (part + " " + sentence).strip()
+        if len(part.split()) >= 40:
+            scenes.append(part)
+            part = ""
+    scenes += [x for x in (part, outro) if x]
+    return "\n".join(f"المشهد {n + 1}\nالكلام: {x}" for n, x in enumerate(scenes))
+
+def finish(path, data, n):
+    """يحذف القصة من الطابور بعد معالجتها"""
+    del data["stories"][n]
+    if data["stories"]:
+        json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    else:
+        os.remove(path)
+
+def next_saturday(videos):
+    """أول سبت فاضي الساعة 6 مساءً بتوقيت مصر"""
+    taken = {parse_time(v["status"].get("publishAt") or v["snippet"]["publishedAt"]).replace(minute=0, second=0, microsecond=0)
+             for v in videos}
+    now = datetime.now().astimezone()
+    day = now.date() + timedelta(days=(5 - now.weekday()) % 7)
+    while True:
+        t = datetime(day.year, day.month, day.day, 18).astimezone()
+        if t > now + timedelta(hours=1) and t not in taken:
+            return t
+        day += timedelta(days=7)
+
+def publish_queued(kind, cfg, banned, history):
+    """ينشر أول قصة صالحة من الطابور. يرجع True لو نشر"""
+    global AUTH
+    item = next(queue(kind), None)
+    while item:
+        path, data, n, story = item
+        title, body = story["title"].strip()[:90], story["text"].strip()
+        if body[:300] in history or (kind == "books" and title in history):  # اتنشرت قبل كده
+            print("already published, skipped:", title)
+            finish(path, data, n)
+            item = next(queue(kind), None)
+            continue
+        word = blocked(title + " " + body, banned)
+        if word or not ai({"action": "review", "rules": STRICT + f" | الممنوع: {cfg['rules'].get('forbidden', '')}", "script": body})["pass"]:
+            print("story rejected:", title, word or "")
+            os.makedirs("inbox/rejected", exist_ok=True)
+            json.dump(story, open(f"inbox/rejected/{os.path.basename(path)[:-5]}-{int(time.time())}.json", "w", encoding="utf-8"), ensure_ascii=False)
+            finish(path, data, n)
+            item = next(queue(kind), None)
+            continue
+        AUTH = {"Authorization": "Bearer " + token()}
+        videos = channel_videos()
+        when = next_saturday(videos) if kind == "followers" else None
+        script = scenes_text(body, OUTRO if kind == "followers" else "")
+        publish(cfg, script, title, title, banned, history, videos, [], when, [body[:300]])
+        finish(path, data, n)
+        return True
+        
+    return False
+
 def optional(payload):
     """مرحلة تحسين اختيارية: لو فشلت نكمل بدونها"""
     try:
@@ -378,6 +473,12 @@ def main():
     r = cfg["rules"]
     rules = f"المسموح: {r.get('allowed','')} | الممنوع: {r.get('forbidden','')} | قواعد: {r.get('extra','')}"
     banned = [x.strip() for x in re.split(r"[\n,،;؛]+", r.get("forbidden", "")) if x.strip()]
+    while publish_queued("followers", cfg, banned, history):  # قصص المتابعين فوراً
+        pass
+    if "followers" in sys.argv:
+        return
+    if publish_queued("books", cfg, banned, history):  # قصص ملف PDF قبل التأليف
+        return
     AUTH = {"Authorization": "Bearer " + token()}
     videos = channel_videos()
     long = "long" in sys.argv  # الطويل: مغامرة من 3 أجزاء
@@ -449,6 +550,11 @@ def main():
             _, script, topic = backup
     if not script:
         raise SystemExit("لا يوجد سيناريو اجتاز القوانين، لن يُنشر شيء.")
+    publish(cfg, script, topic, own, banned, history, videos, trending)
+
+def publish(cfg, script, topic, own, banned, history, videos, trending, when=None, extra=()):
+    """يصمم الفيديو ويرفعه. when: موعد محدد، extra: نص يحفظ في السجل"""
+    global AUTH
     sprite = None
     if cfg.get("sprite") and not ACT:
         sprite = "sprite.png"
@@ -481,7 +587,8 @@ def main():
         run("-i", "s0.img", *(["-i", sprite] if sprite else []), "-filter_complex", base + ",subtitles=t.ass", "-frames:v", "1", "-q:v", "4", "thumb.jpg")
 
     AUTH = {"Authorization": "Bearer " + token()}
-    when = next_slot(channel_videos())
+    chosen = when
+    when = when or next_slot(channel_videos())
     body = {"snippet": {"title": title, "description": desc},
             "status": {"privacyStatus": "private", "publishAt": when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                        "selfDeclaredMadeForKids": bool(cfg.get("kids")), "containsSyntheticMedia": True}}
@@ -490,13 +597,14 @@ def main():
     out, _ = http(headers["Location"], open("video.mp4", "rb").read(), {**AUTH, "Content-Type": "video/mp4"}, "PUT")
     vid = json.loads(out)["id"]
     print("uploaded", vid, "publishes at", when)
-    json.dump(history + [topic, title], open("history.json", "w", encoding="utf-8"), ensure_ascii=False)
+    history += [topic, title, *extra]
+    json.dump(history, open("history.json", "w", encoding="utf-8"), ensure_ascii=False)
     try:
         http(UP + "thumbnails/set?uploadType=media&videoId=" + vid, open("thumb.jpg", "rb").read(), {**AUTH, "Content-Type": "image/jpeg"})
     except Exception as e:
         print("thumbnail failed:", e)
     if not short:
-        upload_clips(title, desc, bool(cfg.get("kids")), hook, look)
+        upload_clips(title, desc, bool(cfg.get("kids")), hook, look, chosen)
 
 if __name__ == "__main__":
     main()
