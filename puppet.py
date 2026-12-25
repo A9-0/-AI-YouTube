@@ -1,4 +1,4 @@
-import math, random, re, subprocess
+import array, math, random, re, subprocess, wave
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, S = 720, 1280, 24, 2
@@ -108,9 +108,28 @@ def thing(pen, x, ground, t, mood, action):
         pen.oval(x+side*32, fy, 22, 24, "white")
         pen.oval(x+side*32+4*math.sin(t), fy+2, 11, 12, "#222222", None)
         if mood == "angry": pen.line([(x+side*12, fy-26), (x+side*52, fy-40)], "#222222", 6)
-    mouth = abs(math.sin(t * 11)) * 10
+    mouth = mouth_open(t, 10)
     if action != "idle" and mouth > 3: pen.oval(x, fy+48, 14, mouth, "#6b2b2b", None)
     else: pen.d.arc([(x-22)*S, (fy+28)*S, (x+22)*S, (fy+56)*S], 30, 150, fill="#222222", width=5*S)
+
+VOICE = None  # قوة الصوت في الإطار الحالي من 0 إلى 1
+
+def voice_levels(path, frames):
+    """قوة الصوت لكل إطار من ملف المشهد، لتحريك الفم مع الكلام فقط"""
+    with wave.open(path) as f:
+        rate, pcm = f.getframerate(), array.array("h", f.readframes(f.getnframes()))
+    step = rate / FPS
+    rms = []
+    for i in range(frames):
+        part = pcm[int(i*step):int((i+1)*step)]
+        rms.append(math.sqrt(sum(v*v for v in part) / len(part)) if part else 0)
+    peak = sorted(rms)[int(len(rms) * 0.95)] or 1
+    return [0 if v < max(250, peak * 0.12) else min(1, v / peak) for v in rms]
+
+def mouth_open(t, size):
+    if VOICE is None:
+        return abs(math.sin(t * 11)) * size
+    return (4 + VOICE * size) if VOICE else 0
 
 def character(pen, x, ground, t, mood="", action="talk"):
     if KIND:
@@ -150,8 +169,8 @@ def character(pen, x, ground, t, mood="", action="talk"):
             pen.oval(ex + look, ey + 1, 11, 11, "#222222", None)  # لون العين ثابت
         if mood == "angry":
             pen.line([(ex-18, ey-28-8*side), (ex+18, ey-28+8*side)], HAIR, 5)
-    mouth = abs(math.sin(t * 11)) * 9
-    if action == "shock": pen.oval(x, hy+56, 11, 14, "#6b2b2b", None)
+    mouth = mouth_open(t, 9)
+    if action == "shock" and VOICE != 0: pen.oval(x, hy+56, 11, 14, "#6b2b2b", None)
     elif action != "idle" and mouth > 3: pen.oval(x, hy+57, 12, mouth, "#6b2b2b", None)
     elif mood == "sad": pen.line([(x-20, hy+66), (x, hy+55), (x+20, hy+66)], "#222222", 5)
     else: pen.d.arc([(x-22)*S, (hy+36)*S, (x+22)*S, (hy+64)*S], 30, 150, fill="#222222", width=5*S)
@@ -425,7 +444,7 @@ def camera(img, cx, zoom):
     top = (H * S - ch) * 0.62
     return img.resize((W * S, H * S), Image.BILINEAR, box=(left, top, left + cw, top + ch))
 
-def render(path, look, words, length, index=0, speech=None):
+def render(path, look, words, length, index=0, speech=None, audio=None):
     """look: وصف المشهد، words: الكلام المنطوق. ينتج فيديو صامت طولي"""
     full = re.sub(r"[\u064B-\u0652\u0640]", "", look + " " + words)  # التشكيل لا يؤثر على اختيار المشهد
     back = pick(BACK, full, "room")
@@ -444,8 +463,15 @@ def render(path, look, words, length, index=0, speech=None):
     global AGE
     AGE = max(AGE, age_of(words)) if index else age_of(words)
     cam_x, cam_z = 360.0, 1.0
+    global VOICE
+    levels = voice_levels(audio, int(length * FPS)) if audio else None
+    voiced = sum(1 for v in levels if v) if levels else 0
+    spoken_frames = 0
     for f in range(int(length * FPS)):
         t = f / FPS
+        if levels:
+            VOICE = levels[f]
+            spoken_frames += bool(VOICE)
         pen = Pen()
         background(pen, back, t)
         enter = min(1, t / 0.6)
@@ -460,7 +486,8 @@ def render(path, look, words, length, index=0, speech=None):
         if power:
             effect(pen, power, x, t)
         # مدة كل جملة على الشاشة حسب طولها، وعلى زمن الكلام الفعلي
-        done = min(1, t / (speech or length)) * sum(map(len, groups))
+        progress = spoken_frames / voiced if voiced else t / (speech or length)  # الكلام المكتوب يتبع الصوت
+        done = min(1, progress) * sum(map(len, groups))
         k, acc = 0, len(groups[0])
         while k < len(groups) - 1 and acc < done:
             k += 1
@@ -505,6 +532,7 @@ def render(path, look, words, length, index=0, speech=None):
         pen.d = ImageDraw.Draw(pen.img)
         pen.text(360, 1180 if KIND else 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
         ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
+    VOICE = None
     ff.stdin.close()
     if ff.wait():
         raise RuntimeError("ffmpeg failed")
