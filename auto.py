@@ -105,15 +105,27 @@ def scenes_of(script):
     scenes = [s.strip() for s in scenes if s.strip()]
     return (scenes or [p for p in script.split("\n\n") if p.strip()])[:14]
 
-def spoken(text):
+# مشاعر تُكتب بين قوسين مثل [غضب]: تغيّر إحساس الصوت ولا تُنطق
+EMOTIONS = {"غضب": "angry", "هدوء": "calm", "حب": "affectionate", "حزن": "sad", "فرح": "happy",
+            "خوف": "scared", "حماس": "excited", "همس": "whispers", "ضحك": "laughs", "بكاء": "crying",
+            "دهشة": "amazed", "توتر": "nervous", "حنان": "tender", "تعب": "tired"}
+
+def spoken(text, tags=False):
     """الكلام الذي يُقال فقط: بدون مؤثرات أو حركات أو وصف"""
     stop = r"الحركة|المؤثرات|مؤثرات|وصف|الكاميرا|عنوان المشهد|المشهد\s*\S+\s*[:：]?\s*$|^\s*[\d.\-)*# ]*(الصوت|صوت)\b"
     m = re.findall(r"(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات|وصف|الكاميرا)|\n\s*[\d.\-)*# ]*المشهد|$)", text)
     body = "\n".join(m) if m else text
+
+    def emotion(m):
+        tag = EMOTIONS.get(re.sub(r"[\u064B-\u0652]", "", m.group(1)).strip())
+        return f" §{tag}§ " if tags and tag else " "
+    # القوسان قد يظهران معكوسين بعد قراءة ملف PDF
+    body = re.sub(r"[\[\]]([^\[\]\n]{1,20})[\[\]]", emotion, body)
     body = re.sub(r"\([^)]*\)|\[[^\]]*\]|（[^）]*）", " ", body)
     body = re.sub(r"\*[^*\n]{0,60}(صوت|مؤثر|موسيقى)[^*\n]{0,60}\*", " ", body)
     lines = [x for x in body.splitlines() if not re.search(stop, x.strip())]
-    return re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", " ".join(lines))).strip()
+    out = re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", " ".join(lines))).strip()
+    return re.sub(r"§(\w+)§", r"[\1]", out)
 
 def save(data_url, path):
     with open(path, "wb") as f:
@@ -187,7 +199,7 @@ def voice_batch(texts, first):
 def build_video(scripts, refs, sprite=None):
     for old in glob.glob("p[0-9]*.mp4") + glob.glob("q[0-9]*.mp4") + glob.glob("vertical.mp4"):
         os.remove(old)  # بقايا الفيديو السابق
-    speech = voices([spoken(s) for s in scripts])
+    speech = voices([spoken(s, True) for s in scripts])
     lengths = [x + 0.5 for x in speech]
     pad = max(0, 60 - sum(lengths)) / len(lengths)
     lengths = [x + pad for x in lengths]
