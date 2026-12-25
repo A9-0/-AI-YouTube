@@ -136,12 +136,25 @@ def voices(texts):
     else:
         rate = 24000
     pcm = array.array("h", raw[:len(raw) // 2 * 2])
-    total, done, cuts, win = sum(map(len, texts)), 0, [0], rate * 3 // 10
+    # نبحث عن كل السكتات، ثم نختار لكل مشهد أطول سكتة قريبة من مكانها المتوقع
+    step = rate // 20
+    energy = [sum(map(abs, pcm[k:k + step])) / step for k in range(0, len(pcm), step)]
+    limit = max(200, sorted(energy)[int(len(energy) * 0.9)] * 0.08)
+    pauses, start = [], None
+    for i, e in enumerate(energy + [limit + 1]):
+        if e <= limit and start is None:
+            start = i
+        elif e > limit and start is not None:
+            if i - start >= 3:
+                pauses.append(((start + i) * step // 2, (i - start) / 20))
+            start = None
+    total, done, cuts = sum(map(len, texts)), 0, [0]
     for t in texts[:-1]:
         done += len(t)
         guess = len(pcm) * done // total
-        lo, hi = max(cuts[-1] + rate, guess - 2 * rate), min(len(pcm) - win, guess + 2 * rate)
-        cuts.append(min(range(lo, hi, rate // 20), key=lambda k: sum(map(abs, pcm[k:k + win])), default=guess) + win // 2)
+        near = [p for p in pauses if p[0] > cuts[-1] + rate and abs(p[0] - guess) < 5 * rate]
+        best = max(near, key=lambda p: p[1] - 0.12 * abs(p[0] - guess) / rate, default=None)
+        cuts.append(best[0] if best else min(max(guess, cuts[-1] + rate), len(pcm)))
     cuts.append(len(pcm))
     for i, (x, y) in enumerate(zip(cuts, cuts[1:])):
         with wave.open(f"s{i}.wav", "wb") as f:
@@ -167,7 +180,7 @@ def build_video(scripts, refs, sprite=None):
     for i, scene in enumerate(scripts):
         words = spoken(scene)
         if PUPPET:
-            puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i])
+            puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
             if not short:
                 # الطويل: نفس الرسم في المنتصف على خلفية مموهة (بدون صور ذكاء اصطناعي)
                 run("-i", f"a{i}.mp4", "-filter_complex",
