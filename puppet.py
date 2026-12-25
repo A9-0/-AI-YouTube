@@ -3,6 +3,11 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, S = 720, 1280, 24, 2
 SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f3dbc3", "#2b2d2c", "#59c5e3", "#33332f", "#2b2b2b", "#8a8580"
+# أسلوب ملف المهارات: خط بنفسجي غامق، ظل ناعم، خلفية مغبشة. False يرجع الشكل القديم
+SKILL_STYLE = True
+if SKILL_STYLE:
+    LINE = "#2E1A5E"
+OUTLINE = 4 if SKILL_STYLE else 2
 FONTS = ["/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
 
 def font(size):
@@ -49,11 +54,15 @@ class Pen:
             self.d = Wide(self.d, self)
     def p(self, pts): return [(x * S, y * S) for x, y in pts]
     def poly(self, pts, fill, line=LINE):
-        self.d.polygon(self.p(pts), fill=fill, outline=line, width=2 * S if line else 0)
+        self.d.polygon(self.p(pts), fill=fill, outline=line, width=OUTLINE * S if line else 0)
+    def blur(self):
+        """تغبيش الخلفية قبل رسم الشخصيات (على نسخة مصغرة للسرعة)"""
+        small = self.img.reduce(4).filter(ImageFilter.GaussianBlur(1.5))
+        self.img.paste(small.resize(self.img.size, Image.BILINEAR))
     def oval(self, x, y, rx, ry, fill, line=LINE):
-        self.d.ellipse([(x-rx)*S, (y-ry)*S, (x+rx)*S, (y+ry)*S], fill=fill, outline=line, width=2 * S if line else 0)
+        self.d.ellipse([(x-rx)*S, (y-ry)*S, (x+rx)*S, (y+ry)*S], fill=fill, outline=line, width=OUTLINE * S if line else 0)
     def box(self, x0, y0, x1, y1, fill, r=8, line=LINE):
-        self.d.rounded_rectangle([x0*S, y0*S, x1*S, y1*S], r * S, fill=fill, outline=line, width=2 * S if line else 0)
+        self.d.rounded_rectangle([x0*S, y0*S, x1*S, y1*S], r * S, fill=fill, outline=line, width=OUTLINE * S if line else 0)
     def line(self, pts, fill, w):
         self.d.line(self.p(pts), fill=fill, width=int(w * S), joint="curve")
     def text(self, x, y, s, size, fill="#ffd83a"):
@@ -190,9 +199,9 @@ def character(pen, x, ground, t, mood="", action="talk"):
         phase = math.sin(t * 9 * max(1, WALK) + (0 if side > 0 else math.pi)) if WALK else 0
         step, lift = 26 * WALK * phase, 18 * WALK * max(0, phase)  # خطوة ورفع القدم
         if JUMP > 5: lift = 30
-        pen.poly([(x+side*5, ground-176), (x+side*55, ground-176), (x+side*52+step, ground-8-lift), (x+side*28+step, ground-8-lift), (x+side*5, ground-130)], PANTS, None)
+        pen.poly([(x+side*5, ground-176), (x+side*55, ground-176), (x+side*52+step, ground-8-lift), (x+side*28+step, ground-8-lift), (x+side*5, ground-130)], PANTS, LINE if SKILL_STYLE else None)
         pen.oval(x + side*48 + step, ground - lift, 26, 11, SHOE, None)
-    pen.poly([(x-55, ground-336+bob), (x+55, ground-336+bob), (x+55, ground-174), (x-55, ground-174)], SHIRT, None)
+    pen.poly([(x-55, ground-336+bob), (x+55, ground-336+bob), (x+55, ground-174), (x-55, ground-174)], SHIRT, LINE if SKILL_STYLE else None)
     swing = 0.07 * math.sin(t * 4)
     right, left = 1.33 + swing, math.pi - 1.33 + swing
     if action == "point": right = 0.45 + swing
@@ -203,13 +212,16 @@ def character(pen, x, ground, t, mood="", action="talk"):
         right, left = 1.35 + arm, math.pi - 1.35 + arm
     if JUMP > 5: right, left = -0.9, math.pi + 0.9
     old_r, old_l = ARMS.get(SHIRT, (right, left))
-    right, left = old_r + (right - old_r) * 0.3, old_l + (left - old_l) * 0.3
+    right, left = old_r + (right - old_r) * (0.5 if SKILL_STYLE else 0.3), old_l + (left - old_l) * (0.5 if SKILL_STYLE else 0.3)
     ARMS[SHIRT] = (right, left)
     pen.d.polygon(pen.p([(x+22, ground-334+bob), (x+55, ground-334+bob), (x+55, ground-175), (x+30, ground-175)]), fill=(0, 0, 0, 30))
     limb(pen, x+72, ground-327+bob, right, 0.04)
     limb(pen, x-72, ground-327+bob, left, -0.04)
     hy = ground - 430 + bob + 2 * math.sin(t * 3 + 1)
     pen.oval(x, hy, 89, 89, SKIN)
+    if SKILL_STYLE:  # ظل ناعم ولمعة على الرأس
+        pen.d.arc([(x-84)*S, (hy-84)*S, (x+84)*S, (hy+84)*S], 10, 150, fill=(120, 80, 140, 55), width=12*S)
+        pen.d.arc([(x-72)*S, (hy-72)*S, (x+72)*S, (hy+72)*S], 200, 235, fill=(255, 255, 255, 150), width=7*S)
     pen.d.arc([(x-82)*S, (hy-82)*S, (x+82)*S, (hy+82)*S], -10, 100, fill=(150, 90, 50, 40), width=14*S)
     hair = "#eeeeee" if age == 2 else HAIR
     if age:  # دقن على أسفل الوجه، والفم يرسم فوقها
@@ -240,6 +252,10 @@ def character(pen, x, ground, t, mood="", action="talk"):
             pen.line([(ex-18, ey-28-8*side), (ex+18, ey-28+8*side)], HAIR, 5)
     mouth = mouth_open(t, 9)
     if action == "shock" and VOICE != 0: pen.oval(x, hy+56, 11, 14, "#6b2b2b", None)
+    elif action != "idle" and mouth > 3 and SKILL_STYLE:
+        level = VOICE if VOICE is not None else abs(math.sin(t * 11))
+        rx, ry = (15, 5) if level < 0.35 else (9, 11) if level < 0.65 else (15, 13)
+        pen.oval(x, hy+57, rx, ry, "#6b2b2b", LINE)
     elif action != "idle" and mouth > 3: pen.oval(x, hy+57, 12, mouth, "#6b2b2b", None)
     elif mood == "sad": pen.line([(x-20, hy+66), (x, hy+55), (x+20, hy+66)], "#222222", 5)
     else: pen.d.arc([(x-22)*S, (hy+36)*S, (x+22)*S, (hy+64)*S], 30, 150, fill="#222222", width=5*S)
@@ -555,8 +571,13 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         if levels:
             VOICE = levels[f]
             spoken_frames += bool(VOICE)
+        if SKILL_STYLE and f % 2:
+            ff.stdin.write(shown)
+            continue
         pen = Pen()
         scenery(pen, back, t)
+        if SKILL_STYLE:
+            pen.blur()
         enter = min(1, t / 0.6)
         x = 360 - side * 150 if thing else 360
         x = -150 + (x + 150) * enter if index % 3 == 0 or run else x
@@ -601,8 +622,9 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         else:
             p = t / length
             goal_x, goal_z = ((360, 1.0 + 0.12*p), (300 + 120*p, 1.1), (360, 1.14 - 0.12*p))[index % 3]
-        cam_x += (goal_x - cam_x) * 0.12
-        cam_z += (goal_z - cam_z) * 0.12
+        ease = 0.23 if SKILL_STYLE else 0.12
+        cam_x += (goal_x - cam_x) * ease
+        cam_z += (goal_z - cam_z) * ease
         shake = 8 * math.sin(t * 60) if action == "shock" and t < 0.6 else 0
         frame = camera(pen.img, to_px(cam_x + shake), max(1.02, cam_z))
         # انتقال بداية المشهد
@@ -620,7 +642,8 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         vignette(pen.img)
         pen.d = ImageDraw.Draw(pen.img, "RGBA")
         pen.text(*((640, 678) if LAND else (360, 1180 if KIND else 815)), groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
-        ff.stdin.write(pen.img.resize((out_w, out_h), Image.LANCZOS).tobytes())
+        shown = pen.img.resize((out_w, out_h), Image.LANCZOS).tobytes()
+        ff.stdin.write(shown)
     VOICE = None
     ff.stdin.close()
     if ff.wait():
