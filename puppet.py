@@ -13,10 +13,40 @@ def font(size):
             pass
     return ImageFont.load_default(size * S)
 
+LAND = False  # True: فيديو بالعرض 1280×720
+K, X0, Y0 = 0.8, -440, 300  # تصغير المشهد وإزاحته داخل الإطار العرضي
+
+def to_px(x):
+    return (x - X0) * K * S if LAND else x * S
+
+class Wide:
+    """يحوّل إحداثيات المشهد الطولي إلى الإطار العرضي"""
+    def __init__(self, draw, pen):
+        self.draw, self.pen = draw, pen
+    def pt(self, x, y):
+        return ((x + (self.pen.dx - X0) * S) * K, (y - Y0 * S) * K)
+    def __getattr__(self, name):
+        def call(xy, *args, **kw):
+            if name == "text":
+                xy = self.pt(*xy)
+            elif isinstance(xy[0], (tuple, list)):
+                xy = [self.pt(*p) for p in xy]
+            else:
+                xy = [v for i in range(0, len(xy), 2) for v in self.pt(xy[i], xy[i+1])]
+            if kw.get("width"):
+                kw["width"] = max(1, int(kw["width"] * K))
+            if name == "rounded_rectangle" and args:
+                args = (args[0] * K,) + args[1:]
+            getattr(self.draw, name)(xy, *args, **kw)
+        return call
+
 class Pen:
     def __init__(self):
-        self.img = Image.new("RGB", (W * S, H * S))
+        self.dx = 0
+        self.img = Image.new("RGB", (1280 * S, 720 * S) if LAND else (W * S, H * S))
         self.d = ImageDraw.Draw(self.img, "RGBA")  # RGBA للظلال الشفافة
+        if LAND:
+            self.d = Wide(self.d, self)
     def p(self, pts): return [(x * S, y * S) for x, y in pts]
     def poly(self, pts, fill, line=LINE):
         self.d.polygon(self.p(pts), fill=fill, outline=line, width=2 * S if line else 0)
@@ -139,7 +169,7 @@ _VIG = None
 def vignette(img):
     """تعتيم خفيف للأطراف يعطي عمقاً"""
     global _VIG
-    if _VIG is None:
+    if _VIG is None or _VIG.size != img.size:
         m = Image.new("L", (90, 160), 90)
         ImageDraw.Draw(m).ellipse([-18, -5, 108, 165], fill=0)
         _VIG = m.filter(ImageFilter.GaussianBlur(16)).resize(img.size)
@@ -321,14 +351,14 @@ _MIST = None
 def mist(pen):
     """خلفية ضبابية لمشاهد التدريب"""
     global _MIST
-    if _MIST is None:
+    if _MIST is None or _MIST.size != pen.img.size:
         r = random.Random(7)
         small = Image.new("RGB", (90, 160), "#546b7f")
         d = ImageDraw.Draw(small)
         for _ in range(230):
             x, y, s = r.randrange(90), r.randrange(160), r.randrange(3, 9)
             d.ellipse([x-s, y-s/2, x+s, y+s/2], fill=r.choice(("#8a9dab", "#41566a") if y < 108 else ("#647a70", "#394c48")))
-        _MIST = small.filter(ImageFilter.GaussianBlur(2)).resize((W*S, H*S))
+        _MIST = small.filter(ImageFilter.GaussianBlur(2)).resize(pen.img.size)
     pen.img.paste(_MIST)
 
 def orbs(pen, t):
@@ -338,6 +368,12 @@ def orbs(pen, t):
         x, y = 360 + 210*math.cos(a), 390 + 70*math.sin(a)
         pen.oval(x, y, 46, 46, c, "white")
         pen.oval(x-12, y-12, 11, 11, "white", None)
+
+def scenery(pen, kind, t):
+    for dx in ((-720, 0, 720) if LAND else (0,)):
+        pen.dx = dx
+        background(pen, kind, t)
+    pen.dx = 0
 
 def background(pen, kind, t):
     def fill(a, b=None, split=850):
@@ -395,7 +431,7 @@ def background(pen, kind, t):
         for _ in range(60):
             n = r.uniform(0, 6)
             pen.oval(r.uniform(0, W), r.uniform(0, 700), *[2 + math.sin(t*2+n)] * 2, "white", None)
-        pen.oval(590, 180, 65, 65, "#fff2b0", None)
+        if not pen.dx: pen.oval(590, 180 if not LAND else 420, 65, 65, "#fff2b0", None)
     elif kind in ("street", "forest", "river"):
         fill("#bfe3f7", "#5a9c45", 800)
         for cx in (130, 480):
@@ -478,10 +514,11 @@ def pick(table, text, default):
 
 def camera(img, cx, zoom):
     """قص وتكبير حول نقطة داخل المشهد"""
-    cw, ch = W * S / zoom, H * S / zoom
-    left = min(max(cx * S - cw / 2, 0), W * S - cw)
-    top = (H * S - ch) * 0.62
-    return img.resize((W * S, H * S), Image.BILINEAR, box=(left, top, left + cw, top + ch))
+    w, h = img.size  # cx بالبكسل
+    cw, ch = w / zoom, h / zoom
+    left = min(max(cx - cw / 2, 0), w - cw)
+    top = (h - ch) * 0.62
+    return img.resize((w, h), Image.BILINEAR, box=(left, top, left + cw, top + ch))
 
 def render(path, look, words, length, index=0, speech=None, audio=None):
     """look: وصف المشهد، words: الكلام المنطوق. ينتج فيديو صامت طولي"""
@@ -495,8 +532,9 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
     groups = [" ".join(tokens[i:i+2]) for i in range(0, len(tokens), 2)] or [""]
     crowd = back in ("school", "market", "garden", "street") or any(w in full for w in ("صديق", "أم", "أب ", "رجل", "بنت", "ولد", "جار"))
     dialogue = "other" in said
+    out_w, out_h = (1280, 720) if LAND else (W, H)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                           "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
+                           "-s", f"{out_w}x{out_h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
     side = -1 if index % 2 else 1
     global AGE
@@ -518,7 +556,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
             VOICE = levels[f]
             spoken_frames += bool(VOICE)
         pen = Pen()
-        background(pen, back, t)
+        scenery(pen, back, t)
         enter = min(1, t / 0.6)
         x = 360 - side * 150 if thing else 360
         x = -150 + (x + 150) * enter if index % 3 == 0 or run else x
@@ -566,7 +604,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         cam_x += (goal_x - cam_x) * 0.12
         cam_z += (goal_z - cam_z) * 0.12
         shake = 8 * math.sin(t * 60) if action == "shock" and t < 0.6 else 0
-        frame = camera(pen.img, cam_x + shake, max(1.02, cam_z))
+        frame = camera(pen.img, to_px(cam_x + shake), max(1.02, cam_z))
         # انتقال بداية المشهد
         e = min(1, t / 0.35)
         if e < 1 and index:
@@ -574,16 +612,53 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
                 frame = frame.point(lambda v: int(v * e))
             elif index % 3 == 1:
                 slide = Image.new("RGB", frame.size)
-                slide.paste(frame, (int(side * (1 - e) ** 2 * W * S), 0))
+                slide.paste(frame, (int(side * (1 - e) ** 2 * frame.width), 0))
                 frame = slide
             else:
-                frame = camera(frame, 360, 1 + 0.5 * (1 - e) ** 2)
+                frame = camera(frame, to_px(360), 1 + 0.5 * (1 - e) ** 2)
         pen.img = frame
         vignette(pen.img)
         pen.d = ImageDraw.Draw(pen.img, "RGBA")
-        pen.text(360, 1180 if KIND else 815, groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
-        ff.stdin.write(pen.img.resize((W, H), Image.LANCZOS).tobytes())
+        pen.text(*((640, 678) if LAND else (360, 1180 if KIND else 815)), groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
+        ff.stdin.write(pen.img.resize((out_w, out_h), Image.LANCZOS).tobytes())
     VOICE = None
     ff.stdin.close()
     if ff.wait():
         raise RuntimeError("ffmpeg failed")
+
+def wrap(text, size, width):
+    lines, line = [], ""
+    for word in text.split():
+        trial = (line + " " + word).strip()
+        if line and font(size).getlength(trial, direction="rtl") > width * S:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return lines + [line]
+
+def thumbnail(path, hook, title, look, land=False, part=0):
+    """صورة مصغرة: جملة تشد في النص، وتحتها اسم القصة (ورقم الجزء)"""
+    global LAND, VOICE, AGE
+    LAND, VOICE, AGE = land, None, 0
+    ARMS.clear()
+    pen = Pen()
+    scenery(pen, pick(BACK, re.sub(r"[\u064B-\u0652]", "", look), "night"), 1.0)
+    character(pen, -110 if land else 360, 1112 if land else 1200, 0.5, "", "shock")
+    if land:
+        friend(pen, 830, 0.5, sum(map(ord, HOOK)), "shock")
+    pen.d = ImageDraw.Draw(pen.img, "RGBA")
+    cx, y, width = (640, 210, 620) if land else (360, 340, 640)
+    for line in wrap(hook, 78, width)[:2]:
+        pen.text(cx, y, line, 78, "#ffd51f")
+        y += 110
+    lines = wrap(title, 42, width - 40)[:2]
+    pen.d.rounded_rectangle([(cx - width/2)*S, (y - 30)*S, (cx + width/2)*S, (y - 30 + 75*len(lines))*S], 24*S, fill=(20, 33, 61, 220))
+    for line in lines:
+        pen.text(cx, y + 6, line, 42, "white")
+        y += 75
+    if part:
+        pen.d.rounded_rectangle([(cx - 110)*S, (y - 20)*S, (cx + 110)*S, (y + 55)*S], 20*S, fill=(229, 43, 53, 255))
+        pen.d.text((cx*S, (y + 17)*S), f"Part {part}", font=font(44), fill="white", anchor="mm")
+    pen.img.resize((1280, 720) if land else (720, 1280), Image.LANCZOS).save(path, quality=88)
+    LAND = False
