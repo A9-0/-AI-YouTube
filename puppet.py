@@ -220,9 +220,7 @@ def character(pen, x, ground, t, mood="", action="talk"):
     hy = ground - 430 + bob + 2 * math.sin(t * 3 + 1)
     pen.oval(x, hy, 89, 89, SKIN)
     if SKILL_STYLE:  # ظل ناعم ولمعة على الرأس
-        pen.d.arc([(x-84)*S, (hy-84)*S, (x+84)*S, (hy+84)*S], 10, 150, fill=(120, 80, 140, 55), width=12*S)
         pen.d.arc([(x-72)*S, (hy-72)*S, (x+72)*S, (hy+72)*S], 200, 235, fill=(255, 255, 255, 150), width=7*S)
-    pen.d.arc([(x-82)*S, (hy-82)*S, (x+82)*S, (hy+82)*S], -10, 100, fill=(150, 90, 50, 40), width=14*S)
     hair = "#eeeeee" if age == 2 else HAIR
     if age:  # دقن على أسفل الوجه، والفم يرسم فوقها
         beard = "#eeeeee" if age == 2 else "#3a302a"
