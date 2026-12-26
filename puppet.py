@@ -1,7 +1,7 @@
 import array, math, random, re, subprocess, wave
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-W, H, FPS, S = 720, 1280, 24, 2
+W, H, FPS, S = 720, 1280, 15, 1
 SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f8d9bc", "#2c2d27", "#53cee0", "#2f2f2f", "#51351f", "#6b6b6b"
 # أسلوب ملف المهارات: خط بنفسجي غامق، ظل ناعم، خلفية مغبشة. False يرجع الشكل القديم
 SKILL_STYLE = True
@@ -57,7 +57,7 @@ class Pen:
         self.d.polygon(self.p(pts), fill=fill, outline=line, width=OUTLINE * S if line else 0)
     def blur(self):
         """تغبيش الخلفية قبل رسم الشخصيات (على نسخة مصغرة للسرعة)"""
-        small = self.img.reduce(4).filter(ImageFilter.GaussianBlur(1.5))
+        small = self.img.reduce(2).filter(ImageFilter.GaussianBlur(1.5))
         self.img.paste(small.resize(self.img.size, Image.BILINEAR))
     def oval(self, x, y, rx, ry, fill, line=LINE):
         self.d.ellipse([(x-rx)*S, (y-ry)*S, (x+rx)*S, (y+ry)*S], fill=fill, outline=line, width=OUTLINE * S if line else 0)
@@ -793,7 +793,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
     dialogue = any(q and w == "other" for _, q, w, _ in PLAN) if PLAN else "other" in said
     out_w, out_h = (1280, 720) if LAND else (W, H)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                           "-s", f"{out_w}x{out_h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
+                           "-s", f"{out_w}x{out_h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
     side = 1  # أماكن الشخصيتين ثابتة
     global AGE
