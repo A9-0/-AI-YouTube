@@ -149,9 +149,89 @@ def effects(words, seconds):
             found.append((seconds * m.start() / max(1, len(text)), kind))
     return sorted(found)[:3]
 
+MOOD_NOW = []
+
+SAY = r"(?:قال|قالت|يقول|تقول|تقولين|قلت|يسأل|تسأل|تسألها|يسألك|تجيب|يجيب|يطرق)"
+
+def units_of(scene):
+    """يقسم المشهد إلى جمل سرد وجمل حوار: [(النص مع المشاعر، حوار؟)]"""
+    text = spoken(scene, True, True)
+    out = []
+    for i, part in enumerate(re.split(r'(«[^»]*»|"[^"]*")', text)):
+        if i % 2:
+            out.append([part.strip('«»" '), True])
+            continue
+        for x in re.split(r"(?<=[.!؟?…])\s+", part):
+            x = x.strip(" .،")
+            if not x:
+                continue
+            m = re.match(r"(.*?" + SAY + r"[^:]{0,30}:)\s*(.+)$", x)
+            if m:
+                out += [[m.group(1), False], [m.group(2), True]]
+            else:
+                out.append([x if x[-1] in ":!؟?…" else x + ".", False])
+    return [u for u in out if re.sub(r"\[[a-z ]+\]", "", u[0]).strip(" .،")]
+
+def direct(scripts):
+    """المخرج: يقرر المتكلم والإحساس والمكان، وإذا تعذر يعمل بقواعد بسيطة"""
+    scenes = [units_of(s) for s in scripts]
+    flat = [u for sc in scenes for u in sc]
+    notes = {}
+    try:
+        listing = "\n".join(f"{n}. {'(حوار) ' if q else ''}{t}" for n, (t, q) in enumerate(flat, 1))
+        body = json.dumps({"action": "direct", "text": listing}).encode()
+        reply = json.loads(http(WORKER, body, {"Content-Type": "application/json"})[0])["text"]
+        for x in json.loads(re.search(r"\[[\s\S]*\]", reply).group(0)):
+            notes[int(x["n"])] = x
+        print("director: ok", len(notes))
+    except Exception as e:
+        print("director: rules only", e)
+    n, last, before, result = 0, "other", "", []
+    for sc in scenes:
+        total = sum(len(t) for t, _ in sc) or 1
+        done, plan, texts = 0, [], []
+        for text, quoted in sc:
+            n += 1
+            note = notes.get(n, {})
+            who = note.get("who") if note.get("who") in ("hero", "other") else ""
+            if quoted:
+                who = who or ("hero" if re.search("قلت|تقولين|تسألين", before)
+                              else "other" if re.search(r"قالت|تجيب|العجوز|الرجل", before)
+                              else "other" if last == "hero" else "hero")
+                last = who
+            else:
+                before = text
+            tag = EMOTIONS.get(str(note.get("feeling", "")))
+            plan.append((done / total, quoted, who or "hero", str(note.get("place", ""))))
+            done += len(text)
+            texts.append(f"[{tag}] {text}" if tag and "[" not in text else text)
+        result.append((" ".join(texts), plan, focus_of(sc)))
+    return result
+
+# لقطة على من يتكلم عنه الراوي حتى لو لم يكن مع البطل
+RELATIVES = {"mother": "أمي|أمه|أمها|أمك|الأم|والدتي|والدته|ماما", "father": "أبي|أبوه|أبوها|أبوك|أباه|الأب|والدي|والده|بابا",
+             "grandma": "جدتي|جدته|جدتها|جدتك|الجدة", "grandpa": "جدي|جده|جدك|الجد",
+             "sister": "أختي|أخته|أختها|أختك", "friend": "صديقي|صديقه|صديقك|صاحبي|أخي|أخوه|أخوها|أخوك"}
+
+def focus_of(scene_units):
+    total = sum(len(t) for t, _ in scene_units) or 1
+    done, out = 0, []
+    for text, quoted in scene_units:
+        plain = re.sub(r"[\u064B-\u0652\u0640]|\[[a-z ]+\]", "", text)
+        if not quoted:
+            for who, words in RELATIVES.items():
+                if re.search(r"(?<![\u0621-\u064A])[وفل]?(?:" + words + r")(?![\u0621-\u064A])", plain):
+                    out.append((done / total, (done + len(text)) / total, who))
+                    break
+        done += len(text)
+    return out
+
 def mix_scene(i, words, speech, length):
     """صوت المشهد: الكلام + المؤثرات"""
     fx = effects(words, speech)
+    # لا أصوات لامعة (جرس) في المشاهد المتوترة أو الحزينة
+    if set(MOOD_NOW) & {"angry", "scared", "sad", "worried", "desperate", "shocked"}:
+        fx = [f for f in fx if f[1] != "bell"]
     inputs, chain = [], "[1:a]aresample=44100,apad[v]"
     for n, (when, kind) in enumerate(fx):
         inputs += ["-i", make_sfx(kind)]
@@ -160,7 +240,7 @@ def mix_scene(i, words, speech, length):
     run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", *inputs, "-filter_complex", chain, "-map", "0:v", "-map", "[a]",
         "-t", f"{length:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
 
-def spoken(text, tags=False):
+def spoken(text, tags=False, quotes=False):
     """الكلام الذي يُقال فقط: بدون مؤثرات أو حركات أو وصف"""
     stop = r"الحركة|المؤثرات|مؤثرات|وصف|الكاميرا|عنوان المشهد|المشهد\s*\S+\s*[:：]?\s*$|^\s*[\d.\-)*# ]*(الصوت|صوت)\b"
     m = re.findall(r"(?:الكلام|التعليق الصوتي)[^:：\n]*[:：]([\s\S]*?)(?=\n[^\n]*(?:الحركة|المؤثرات|وصف|الكاميرا)|\n\s*[\d.\-)*# ]*المشهد|$)", text)
@@ -175,7 +255,7 @@ def spoken(text, tags=False):
     body = re.sub(r"\([^)]*\)|\[[^\]]*\]|（[^）]*）", " ", body)
     body = re.sub(r"\*[^*\n]{0,60}(صوت|مؤثر|موسيقى)[^*\n]{0,60}\*", " ", body)
     lines = [x for x in body.splitlines() if not re.search(stop, x.strip())]
-    out = re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", " ".join(lines))).strip()
+    out = re.sub(r"\s+", " ", re.sub(r"[*#{}\\]" if quotes else r'[*#"«»{}\\]', "", " ".join(lines))).strip()
     return re.sub(r"§([^§]+)§", r"[\1]", out)
 
 def save(data_url, path):
@@ -250,7 +330,8 @@ def voice_batch(texts, first):
 def build_video(scripts, refs, sprite=None):
     for old in glob.glob("p[0-9]*.mp4") + glob.glob("q[0-9]*.mp4") + glob.glob("vertical.mp4"):
         os.remove(old)  # بقايا الفيديو السابق
-    speech = voices([spoken(s, True) for s in scripts])
+    cuts = direct(scripts) if PUPPET else []
+    speech = voices([cuts[i][0] if cuts else spoken(s, True) for i, s in enumerate(scripts)])
     lengths = [x + 0.5 for x in speech]
     pad = max(0, 60 - sum(lengths)) / len(lengths)
     lengths = [x + pad for x in lengths]
@@ -269,7 +350,10 @@ def build_video(scripts, refs, sprite=None):
         words = spoken(scene)
         if PUPPET:
             puppet.LAND = not short  # الطويل بالعرض
-            puppet.set_feels(spoken(scene, True))
+            puppet.set_feels(cuts[i][0])
+            puppet.PLAN = cuts[i][1]
+            puppet.FOCUS = cuts[i][2]
+            MOOD_NOW[:] = [w for _, tag in puppet.FEELS for w in tag.split(" and ")]
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
             mix_scene(i, words, speech[i], lengths[i])
             parts.append(f"file 'p{i}.mp4'")
