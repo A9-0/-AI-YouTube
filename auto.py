@@ -1,4 +1,4 @@
-import array, glob, base64, difflib, io, wave, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import array, math, glob, base64, difflib, io, wave, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 WORKER = "https://ai-youtube.mohamedail656t.workers.dev/"
@@ -108,7 +108,57 @@ def scenes_of(script):
 # مشاعر تُكتب بين قوسين مثل [غضب]: تغيّر إحساس الصوت ولا تُنطق
 EMOTIONS = {"غضب": "angry", "هدوء": "calm", "حب": "affectionate", "حزن": "sad", "فرح": "happy",
             "خوف": "scared", "حماس": "excited", "همس": "whispers", "ضحك": "laughs", "بكاء": "crying",
-            "دهشة": "amazed", "توتر": "nervous", "حنان": "tender", "تعب": "tired"}
+            "دهشة": "amazed", "توتر": "nervous", "حنان": "tender", "تعب": "tired", "صدمة": "shocked",
+            "ندم": "regretful", "يأس": "desperate", "أمل": "hopeful", "فخر": "proud", "خجل": "embarrassed",
+            "قلق": "worried", "اشتياق": "longing", "امتنان": "grateful", "ارتياح": "relieved",
+            "حيرة": "confused", "سخرية": "sarcastic", "جدية": "serious"}
+
+# مؤثرات صوتية (بدون موسيقى) تتولد بالكود: الكلمة -> الصوت
+SFX = {"thud": "وقع|وقعت|سقط|سقطت|يسقط|تسقط|انهار|ينهار", "knock": "طرق|يطرق|تطرق|طرقت|دقات",
+       "crack": "انكسر|ينكسر|تكسر|تشقق|يتشقق|تحطم|تتحطم", "rain": "مطر|المطر|تمطر", "thunder": "رعد|برق|انفجر|ينفجر",
+       "bell": "جرس|الجرس|المنبه|يرن|صفارة|الإنذار", "steps": "يجري|تجري|مشى|يمشي|تمشي|خطوات"}
+
+def make_sfx(kind):
+    rate = 24000
+    r = random.Random(kind)
+    seconds = {"thud": 0.5, "knock": 0.9, "crack": 0.5, "rain": 2.5, "thunder": 1.8, "bell": 1.2, "steps": 1.6}[kind]
+    out, low = array.array("h"), 0.0
+    for n in range(int(rate * seconds)):
+        t = n / rate
+        noise = r.uniform(-1, 1)
+        low += 0.04 * (noise - low)
+        if kind == "thud": v = math.sin(2*math.pi*70*t) * math.exp(-t*10) + low * 2 * math.exp(-t*14)
+        elif kind == "knock": v = math.sin(2*math.pi*180*t) * math.exp(-(t % 0.28)*45) * (t < 0.8)
+        elif kind == "crack": v = noise * math.exp(-(t % 0.11)*60) * math.exp(-t*5)
+        elif kind == "rain": v = (noise - low) * 0.18 * min(1, t*4, (seconds-t)*2)
+        elif kind == "thunder": v = low * 4 * math.exp(-t*1.8) * min(1, t*30)
+        elif kind == "bell": v = (math.sin(2*math.pi*880*t) + 0.5*math.sin(2*math.pi*1320*t)) * 0.6 * math.exp(-t*3)
+        else: v = low * 5 * math.exp(-(t % 0.4)*30)
+        out.append(int(max(-1, min(1, v)) * 14000))
+    with wave.open(f"fx_{kind}.wav", "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes(out.tobytes())
+    return f"fx_{kind}.wav"
+
+def effects(words, seconds):
+    """المؤثرات المطلوبة للمشهد وتوقيتها حسب مكان الكلمة (بحد أقصى 3)"""
+    text = re.sub(r"[\u064B-\u0652\u0640]", "", words)
+    found = []
+    for kind, keys in SFX.items():
+        m = re.search(r"(?<![\u0621-\u064A])[وف]?(?:" + keys + r")(?![\u0621-\u064A])", text)
+        if m:
+            found.append((seconds * m.start() / max(1, len(text)), kind))
+    return sorted(found)[:3]
+
+def mix_scene(i, words, speech, length):
+    """صوت المشهد: الكلام + المؤثرات"""
+    fx = effects(words, speech)
+    inputs, chain = [], "[1:a]aresample=44100,apad[v]"
+    for n, (when, kind) in enumerate(fx):
+        inputs += ["-i", make_sfx(kind)]
+        chain += f";[{n+2}:a]aresample=44100,volume=0.5,adelay={int(when*1000)}:all=1[f{n}]"
+    chain += ";[v]" + "".join(f"[f{n}]" for n in range(len(fx))) + f"amix=inputs={len(fx)+1}:duration=first:normalize=0[a]"
+    run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", *inputs, "-filter_complex", chain, "-map", "0:v", "-map", "[a]",
+        "-t", f"{length:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
 
 def spoken(text, tags=False):
     """الكلام الذي يُقال فقط: بدون مؤثرات أو حركات أو وصف"""
@@ -117,15 +167,16 @@ def spoken(text, tags=False):
     body = "\n".join(m) if m else text
 
     def emotion(m):
-        tag = EMOTIONS.get(re.sub(r"[\u064B-\u0652]", "", m.group(1)).strip())
-        return f" §{tag}§ " if tags and tag else " "
+        words = re.split(r"\s*\+\s*|\s+و\s*", re.sub(r"[\u064B-\u0652]", "", m.group(1)).strip())
+        mixed = " and ".join(EMOTIONS[w] for w in words if w in EMOTIONS)
+        return f" §{mixed}§ " if tags and mixed else " "
     # القوسان قد يظهران معكوسين بعد قراءة ملف PDF
-    body = re.sub(r"[\[\]]([^\[\]\n]{1,20})[\[\]]", emotion, body)
+    body = re.sub(r"[\[\]]([^\[\]\n]{1,40})[\[\]]", emotion, body)
     body = re.sub(r"\([^)]*\)|\[[^\]]*\]|（[^）]*）", " ", body)
     body = re.sub(r"\*[^*\n]{0,60}(صوت|مؤثر|موسيقى)[^*\n]{0,60}\*", " ", body)
     lines = [x for x in body.splitlines() if not re.search(stop, x.strip())]
     out = re.sub(r"\s+", " ", re.sub(r'[*#"«»{}\\]', "", " ".join(lines))).strip()
-    return re.sub(r"§(\w+)§", r"[\1]", out)
+    return re.sub(r"§([^§]+)§", r"[\1]", out)
 
 def save(data_url, path):
     with open(path, "wb") as f:
@@ -218,9 +269,9 @@ def build_video(scripts, refs, sprite=None):
         words = spoken(scene)
         if PUPPET:
             puppet.LAND = not short  # الطويل بالعرض
+            puppet.set_feels(spoken(scene, True))
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
-            run("-i", f"a{i}.mp4", "-i", f"s{i}.wav", "-filter_complex", "[1:a]apad[a]", "-map", "0:v", "-map", "[a]",
-                "-t", f"{lengths[i]:.2f}", "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", f"p{i}.mp4")
+            mix_scene(i, words, speech[i], lengths[i])
             parts.append(f"file 'p{i}.mp4'")
             if not short:
                 # نسخة طولية من نفس المشهد للشورتس
