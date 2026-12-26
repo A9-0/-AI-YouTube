@@ -116,7 +116,7 @@ EMOTIONS = {"غضب": "angry", "هدوء": "calm", "حب": "affectionate", "حز
 # مؤثرات صوتية (بدون موسيقى) تتولد بالكود: الكلمة -> الصوت
 SFX = {"thud": "وقع|وقعت|سقط|سقطت|يسقط|تسقط|انهار|ينهار", "knock": "طرق|يطرق|تطرق|طرقت|دقات",
        "crack": "انكسر|ينكسر|تكسر|تشقق|يتشقق|تحطم|تتحطم", "rain": "مطر|المطر|تمطر", "thunder": "رعد|برق|انفجر|ينفجر",
-       "bell": "جرس|الجرس|المنبه|يرن|صفارة|الإنذار", "steps": "يجري|تجري|مشى|يمشي|تمشي|خطوات"}
+       "bell": "رن|فرن|جرس|الجرس|المنبه|يرن|صفارة|الإنذار", "steps": "يجري|تجري|مشى|يمشي|تمشي|خطوات"}
 
 def make_sfx(kind):
     rate = 24000
@@ -353,6 +353,7 @@ def build_video(scripts, refs, sprite=None):
             puppet.set_feels(cuts[i][0])
             puppet.PLAN = cuts[i][1]
             puppet.FOCUS = cuts[i][2]
+            puppet.SCRIPT = spoken(scene, False, True)
             MOOD_NOW[:] = [w for _, tag in puppet.FEELS for w in tag.split(" and ")]
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
             mix_scene(i, words, speech[i], lengths[i])
