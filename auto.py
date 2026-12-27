@@ -116,7 +116,7 @@ EMOTIONS = {"غضب": "angry", "هدوء": "calm", "حب": "affectionate", "حز
 # مؤثرات صوتية (بدون موسيقى) تتولد بالكود: الكلمة -> الصوت
 SFX = {"thud": "وقع|وقعت|سقط|سقطت|يسقط|تسقط|انهار|ينهار", "knock": "طرق|يطرق|تطرق|طرقت|دقات",
        "crack": "انكسر|ينكسر|تكسر|تشقق|يتشقق|تحطم|تتحطم", "rain": "مطر|المطر|تمطر", "thunder": "رعد|برق|انفجر|ينفجر",
-       "bell": "رن|فرن|جرس|الجرس|المنبه|يرن|صفارة|الإنذار", "steps": "يجري|تجري|مشى|يمشي|تمشي|خطوات"}
+       "bell": "جرس|الجرس|المنبه|يرن|صفارة|الإنذار", "steps": "يجري|تجري|مشى|يمشي|تمشي|خطوات"}
 
 def make_sfx(kind):
     rate = 24000
@@ -172,9 +172,21 @@ def units_of(scene):
                 out.append([x if x[-1] in ":!؟?…" else x + ".", False])
     return [u for u in out if re.sub(r"\[[a-z ]+\]", "", u[0]).strip(" .،")]
 
+# أمر المخرج [مكان: مطبخ] يغير الخلفية ولا يُنطق
+PLACES = {"بيت": "home", "شارع": "street", "مدينة": "street", "سوق": "market", "متجر": "market", "غرفة نوم": "bedroom",
+          "مطبخ": "kitchen", "مستشفى": "hospital", "مكتبة": "library", "فصل": "classroom", "مدرسة": "school",
+          "مسرح": "theater", "حديقة": "garden", "غابة": "forest", "ليل": "night", "نهر": "river", "بحر": "sea",
+          "مصعد": "elevator", "معمل": "lab", "زنزانة": "cell", "سماء": "sky", "قرية": "village", "صحراء": "desert", "فضاء": "space"}
+PLACE_TAG = r"[\[\]]\s*مكان\s*:\s*([^\[\]\n]{2,20}?)\s*[\[\]]"
+
 def direct(scripts):
     """المخرج: يقرر المتكلم والإحساس والمكان، وإذا تعذر يعمل بقواعد بسيطة"""
     scenes = [units_of(s) for s in scripts]
+    here, places = "", []  # المكان يستمر حتى يأمر المخرج بغيره
+    for s in scripts:
+        found = [PLACES.get(x.strip(), "") for x in re.findall(PLACE_TAG, s)]
+        places.append(found[0] if found else here)
+        here = found[-1] if found else here
     flat = [u for sc in scenes for u in sc]
     notes = {}
     try:
@@ -187,7 +199,7 @@ def direct(scripts):
     except Exception as e:
         print("director: rules only", e)
     n, last, before, result = 0, "other", "", []
-    for sc in scenes:
+    for sc, forced in zip(scenes, places):
         total = sum(len(t) for t, _ in sc) or 1
         done, plan, texts = 0, [], []
         for text, quoted in sc:
@@ -202,7 +214,7 @@ def direct(scripts):
             else:
                 before = text
             tag = EMOTIONS.get(str(note.get("feeling", "")))
-            plan.append((done / total, quoted, who or "hero", str(note.get("place", ""))))
+            plan.append((done / total, quoted, who or "hero", forced or str(note.get("place", ""))))
             done += len(text)
             texts.append(f"[{tag}] {text}" if tag and "[" not in text else text)
         result.append((" ".join(texts), plan, focus_of(sc)))
@@ -353,7 +365,6 @@ def build_video(scripts, refs, sprite=None):
             puppet.set_feels(cuts[i][0])
             puppet.PLAN = cuts[i][1]
             puppet.FOCUS = cuts[i][2]
-            puppet.SCRIPT = spoken(scene, False, True)
             MOOD_NOW[:] = [w for _, tag in puppet.FEELS for w in tag.split(" and ")]
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
             mix_scene(i, words, speech[i], lengths[i])
