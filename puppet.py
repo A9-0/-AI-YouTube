@@ -1,7 +1,7 @@
 import array, math, random, re, subprocess, wave
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-W, H, FPS, S = 720, 1280, 15, 1
+W, H, FPS, S = 720, 1280, 24, 2
 SKIN, HAIR, SHIRT, PANTS, SHOE, LINE = "#f8d9bc", "#2c2d27", "#53cee0", "#2f2f2f", "#51351f", "#6b6b6b"
 # أسلوب ملف المهارات: خط بنفسجي غامق، ظل ناعم، خلفية مغبشة. False يرجع الشكل القديم
 SKILL_STYLE = True
@@ -57,7 +57,7 @@ class Pen:
         self.d.polygon(self.p(pts), fill=fill, outline=line, width=OUTLINE * S if line else 0)
     def blur(self):
         """تغبيش الخلفية قبل رسم الشخصيات (على نسخة مصغرة للسرعة)"""
-        small = self.img.reduce(2).filter(ImageFilter.GaussianBlur(1.5))
+        small = self.img.reduce(4).filter(ImageFilter.GaussianBlur(1.5))
         self.img.paste(small.resize(self.img.size, Image.BILINEAR))
     def oval(self, x, y, rx, ry, fill, line=LINE):
         self.d.ellipse([(x-rx)*S, (y-ry)*S, (x+rx)*S, (y+ry)*S], fill=fill, outline=line, width=OUTLINE * S if line else 0)
@@ -559,51 +559,6 @@ def background(pen, kind, t):
         pen.oval(150, 260, 80, 80, "#e8855b", None)
         pen.oval(560, 420, 45, 45, "#6fc3df", None)
         for x in (90, 380, 640): pen.oval(x, 1010, 60, 18, "#6f6f86", None)
-    elif kind == "sea":
-        fill("#bfe3f7", "#e8cf94", 900)
-        pen.oval(570, 200, 60, 60, "#ffd23e", None)
-        pen.box(-5, 520, W+5, 900, "#2b84c6", 0, None)
-        for row in range(7):
-            for col in range(8):
-                x, y = col*100 + row % 2*50 + 15*math.sin(t*2+row) - 40, 555 + row*48
-                pen.line([(x, y), (x+22, y-7), (x+45, y)], "#bfe6ff", 4)
-    elif kind == "palace":
-        fill("#f3e3c3", "#b98a5e", 880)
-        for x in (40, 300, 560):
-            pen.box(x, 260, x+120, 620, "#bfe3f7", 60)
-            pen.poly([(x-20, 250), (x+30, 250), (x+5, 640), (x-20, 640)], "#a3203a")
-        pen.line([(360, 0), (360, 120)], "#c9a227", 6)
-        for a in (-80, -40, 0, 40, 80): pen.oval(360+a, 150+abs(a)/4, 13, 18, "#ffe27a")
-        pen.box(20, 760, 330, 900, "#7a2f6a", 40)
-    elif kind == "grocery":
-        fill("#ffe9b8", "#a9744f", 880)
-        pen.box(90, 170, 630, 250, "#c2523c", 12)
-        pen.text(360, 210, "بقالة", 48, "#ffffff")
-        for row in range(3):
-            y = 290 + row*140
-            pen.box(30, y+90, 690, y+106, "#7a5230", 2, None)
-            for i in range(11):
-                pen.box(45+i*58, y+30+(i+row) % 3*12, 85+i*58, y+90, ("#e8667a", "#5b7fd1", "#6cb04f", "#f2a93b")[(i+row) % 4], 8)
-        pen.box(20, 790, 700, 920, "#c98d52", 10)
-    elif kind == "village":
-        fill("#bfe3f7", "#c9a26b", 800)
-        pen.oval(600, 190, 55, 55, "#ffd23e", None)
-        for x, top in ((20, 520), (250, 470), (500, 540)):
-            pen.box(x, top, x+190, 800, "#e3c592")
-            pen.poly([(x-15, top), (x+95, top-90), (x+205, top)], "#a5561f")
-            pen.box(x+70, 690, x+120, 800, "#7a4a2a", 4)
-            pen.box(x+20, top+40, x+60, top+90, "#86c5ee", 4)
-        pen.box(690, 500, 712, 850, "#7a5230", 4)
-        pen.oval(700, 490, 75, 60, "#3f8c45", None)
-    elif kind == "restaurant":
-        fill("#7a2f3a", "#8a5a3b", 880)
-        for x in (130, 360, 590):
-            pen.line([(x, 0), (x, 230)], "#333333", 5)
-            pen.poly([(x-55, 290), (x-20, 225), (x+20, 225), (x+55, 290)], "#ffd86b")
-        for x in (60, 480):
-            pen.box(x, 780, x+180, 810, "#ffffff", 8)
-            pen.box(x+80, 810, x+100, 960, "#333333", 3)
-            pen.oval(x+90, 765, 45, 14, "#f4f7fb")
     elif kind == "classroom":
         fill("#f4e6c8", "#b98a5e", 880)
         pen.box(100, 250, 620, 560, "#2f6b4f", 10)
@@ -670,6 +625,42 @@ def background(pen, kind, t):
         pen.box(-5, 850, W+5, 900, "#c9c2b5", 0, None)
         for x in range(30, W, 180): pen.box(x, 1010, x+90, 1030, "#ffffff", 4, None)
         pen.line([(660, 880), (660, 520)], "#444455", 10); pen.oval(660, 505, 26, 26, "#ffe27a")
+    elif kind == "sea":
+        fill("#bfe3f7", "#e8d29a", 900)
+        pen.box(-10, 520, 730, 900, "#3f8fc4", 0, None); pen.oval(590, 200, 60, 60, "#ffe27a", None)
+        for r in range(4):
+            for x in range(20, 720, 140): pen.line([(x+r*35, 580+r*80), (x+40+r*35, 565+r*80), (x+80+r*35, 580+r*80)], "#cfeaff", 6)
+    elif kind == "elevator":
+        fill("#9aa3ad", "#6b7078", 920)
+        pen.box(70, 180, 650, 920, "#c5ccd4"); pen.line([(360, 180), (360, 920)], "#6b7078", 8)
+        pen.box(300, 90, 420, 160, "#1d1d2a"); pen.text(360, 125, "▲ 20", 40, "#ff6b6b")
+        for i in range(5): pen.oval(682, 420+i*60, 16, 16, "#ffd23e")
+    elif kind == "lab":
+        fill("#dbe9ee", "#9fb1b8", 880)
+        pen.box(60, 230, 330, 440, "#14213d"); pen.line([(80, 340), (140, 340), (165, 270), (195, 400), (220, 340), (310, 340)], "#5fe08f", 6)
+        pen.box(20, 760, 700, 800, "#7a8b93")
+        for i, c in enumerate(("#5fb0ff", "#6cb04f", "#e2574c")):
+            x = 470 + i*75; pen.poly([(x-12, 640), (x+12, 640), (x+12, 690), (x+34, 760), (x-34, 760), (x-12, 690)], c)
+    elif kind == "cell":
+        fill("#5b5f6b", "#3f4149", 900)
+        for row in range(6):
+            for x in range(-40 + (row % 2)*60, 720, 120): pen.box(x, 160+row*120, x+110, 270+row*120, "#646976", 4, None)
+        pen.box(470, 260, 640, 450, "#bfe3f7")
+        for x in (505, 555, 605): pen.line([(x, 260), (x, 450)], "#2b2b33", 10)
+    elif kind == "sky":
+        fill("#8fd0ff", "#eaf6ff", 980)
+        for cx, cy, r in ((150, 300, 70), (520, 220, 90), (620, 640, 60), (90, 700, 80)):
+            for dx in (-r, 0, r): pen.oval(cx+dx*0.8, cy + (12 if dx else -14), r*0.75, r*0.55, "#ffffff", None)
+    elif kind == "village":
+        fill("#bfe3f7", "#c9a36b", 850)
+        for x, c in ((20, "#e8c28a"), (270, "#d9a06b"), (500, "#efd3a0")):
+            pen.box(x, 620, x+200, 860, c); pen.poly([(x-20, 620), (x+100, 500), (x+220, 620)], "#9b4a35")
+            pen.box(x+75, 730, x+125, 860, "#6b4a2c"); pen.box(x+20, 670, x+60, 720, "#bfe3f7")
+        pen.oval(120, 240, 55, 55, "#ffe27a", None)
+    elif kind == "desert":
+        fill("#ffd9a0", "#e0b36a", 850)
+        pen.oval(560, 220, 80, 80, "#fff1b0", None)
+        pen.poly([(-20, 860), (180, 640), (420, 860)], "#d9a75c", None); pen.poly([(250, 860), (520, 600), (760, 860)], "#c99549", None)
     elif kind == "market":
         fill("#bfe3f7", "#d8b98c", 850)
         pen.box(90, 330, 630, 850, "#f1d9a7" if kind == "school" else "#b5764a")
@@ -758,7 +749,7 @@ def prop(pen, kind, x, y, t):
         pen.text(x, y, "؟", 80)
 
 # الكلمات التي تحدد محتوى المشهد
-BACK = {"mist": "ضباب|تدريب|التدريب", "space": "فضاء|كوكب|صاروخ", "theater": "مسرح|ستارة|جمهور|العرض المسرحي", "classroom": "في الفصل|داخل الفصل|الفصل الدراسي|سبورة|حصة|درس", "school": "مدرسة|المدرسة|معلم|مدرس", "hospital": "مستشفى|طبيب|عيادة", "library": "مكتبة|كتاب|كتب", "kitchen": "مطبخ|طعام|غداء|طبخ", "bedroom": "غرفة النوم|سرير|وسادة|غرفتك|غرفتي", "market": "متجر|محل|دكان|مخبز|بريد", "garden": "حديقة|زهور|ورد|نمل",
+BACK = {"elevator": "المصعد|مصعد", "cell": "زنزانة|السجن", "lab": "المعمل|مختبر|العالمة", "village": "قرية|القرية", "sea": "البحر|شاطئ|جزيرة", "sky": "السماء|الغيوم", "desert": "صحراء", "mist": "ضباب|تدريب|التدريب", "space": "فضاء|كوكب|صاروخ", "theater": "مسرح|ستارة|جمهور|العرض المسرحي", "classroom": "في الفصل|داخل الفصل|الفصل الدراسي|سبورة|حصة|درس", "school": "مدرسة|المدرسة|معلم|مدرس", "hospital": "مستشفى|طبيب|عيادة", "library": "مكتبة|كتاب|كتب", "kitchen": "مطبخ|طعام|غداء|طبخ", "bedroom": "غرفة النوم|سرير|وسادة|غرفتك|غرفتي", "market": "متجر|محل|دكان|مخبز|بريد", "garden": "حديقة|زهور|ورد|نمل",
         "night": "ليل|ظلام|قمر|نجوم|حلم", "forest": "غابة|شجر|جبل", "river": "نهر|بحر| ماء|الماء|شاطئ",
         "street": "شارع|مدينة|سوق|خارج|طريق|رصيف", "home": "بيت|منزل|دار|الباب|الصالة"}
 PROPS = {"washer": "غسالة|غسيل", "box": "صندوق|هدية|علبة", "key": "مفتاح|قفل",
@@ -822,289 +813,15 @@ def camera(img, cx, zoom, cy=None, weight=1):
         top += (min(max(cy - ch * 0.38, 0), h - ch) - top) * weight
     return img.resize((w, h), Image.BILINEAR, box=(left, top, left + cw, top + ch))
 
-SCRIPT = ""  # نص المشهد بعلامات التنصيص: منه نعرف المكان والمتكلم
-
-PLACES = (("street", "رصيف|طريق|شارع|أتوبيس|أمام محل|أمام بابه"), ("village", "قرية|ترابي"),
-          ("grocery", "محل|بقال|بقالة|دكان"), ("restaurant", "مطعم"), ("bedroom", "سريره|غرفته"),
-          ("sea", "بحر"), ("palace", "البيت الجديد|بيتا كبيرا|قصر"), ("village", "على سور"))
-CAST = (("mom", "أمه|أمي|أمك"), ("saber", "عم صابر|العجوز"), ("owner", "صاحب المحل|البقال"),
-        ("boss", "رجل الأعمال"), ("girl", "طفلة"))
-STYLE_OF = {"mom": "mother", "saber": "grandpa", "owner": "friend", "boss": "father", "girl": "sister"}
-REACT = {"angry": "scared", "scared": "sad", "sad cry": "sad", "happy": "happy"}
-
-def found(words, text):
-    return list(re.finditer(r"(?<![\u0621-\u064A])[وفبل]{0,2}(?:ال)?(?:" + words + r")(?![\u0621-\u064A])", text))
-
-def timeline(script, place):
-    """[(من، المكان، المتكلم، الشخصية الظاهرة)] حسب ترتيب الكلام"""
-    text = re.sub(r"[\u064B-\u0652\u0640]", "", script)
-    out, recent = [], []
-    last_end = 0
-    for m in re.finditer(r'"[^"]*"|«[^»]*»|[^"«.!؟?]+[.!؟?]*|.', text):
-        part, quoted = m.group(0), m.group(0)[0] in '"«'
-        speaker = ""
-        if quoted:
-            head = text[last_end:m.start()]
-            said = re.findall(r"(?:قال|قالت)(\s+[^:]{1,25}|):", head)
-            if said:
-                fallback = "hero" if said[-1] else next((w for w in reversed(recent) if w), "hero")
-                speaker = next((w for w, keys in CAST if found(keys, said[-1])), fallback)
-        else:
-            if not part.strip(" .،:"):
-                continue
-            last_end = m.start()
-            hits = [(h.end(), -i, name) for i, (name, keys) in enumerate(PLACES) for h in found(keys, part)]
-            if hits:
-                new = max(hits)[2]
-                if not (place == "village" and new in ("palace", "grocery")):
-                    place = new
-            here = [w for w, keys in CAST if found(keys, part)]
-            recent = (recent + [here[-1] if here else ""])[-2:]
-        present = speaker if quoted and speaker not in ("", "hero") else next((w for w in reversed(recent) if w), "")
-        out.append((m.start() / max(1, len(text)), place, speaker, present))
-    return out
-
-NOTIFY = "رن|مكافأة|رصيدك|حسابه البنكي|الشاشة|ضغط على هاتفه|تفعيل"
-AMOUNTS = (("ستة عشر", 16), ("ثمانية", 8), ("أربعة", 4), ("دولارين", 2), ("مليون", 1000000), ("ألف", 1000), ("دولار", 1))
-
-def notices(script):
-    """[(من 0 إلى 1، نص الإشعار أو فارغ)] لكل جملة سرد"""
-    text = re.sub(r"[\u064B-\u0652\u0640]", "", script)
-    out = []
-    for m in re.finditer(r'"[^"]*"|«[^»]*»|[^"«.!؟?]+[.!؟?]*', text):
-        part = m.group(0).strip(" .،")
-        if not part or part[0] in '"«' or re.match(r"^(و)?(قال|قالت)", part) or "قالت:" in part:
-            continue  # الإشعار يفضل ظاهر أثناء رد الفعل
-        hit = found(NOTIFY, part) and "مغلق" not in part
-        out.append((m.start() / max(1, len(text)), part if hit else ""))
-    return out
-
-def phone(pen, text, age):
-    """تليفون ينزل من فوق ويهتز ومعه إشعار"""
-    if "خصم" in text: title, color = "خصم من الرصيد", "#e5484d"
-    elif "تفعيل" in text: title, color = "تم تفعيل الربح", "#2fb36a"
-    elif "دفع" in text: title, color = "تم الدفع", "#3b82f6"
-    elif any(w in text for w in ("مكافأة", "دولار", "رصيد")): title, color = "مكافأة", "#2fb36a"
-    else: title, color = "إشعار جديد", "#3b82f6"
-    amount = next((n for w, n in AMOUNTS if w in text), None)
-    w, h = 440, 350
-    x = 40 if LAND else (W - w) // 2
-    slide = min(1, age / 0.35)
-    y = -h + (h + (40 if LAND else 90)) * (1 - (1 - slide) ** 3)
-    if 0.35 < age < 0.8:
-        x += 7 * math.sin(age * 70)
-    d = pen.d
-    def box(a, b, c, e, r, fill):
-        d.rounded_rectangle([a*S, b*S, c*S, e*S], r*S, fill=fill)
-    def write(a, b, s, size, fill):
-        d.text((a*S, b*S), s, font=font(size), fill=fill, anchor="mm", direction="rtl")
-    box(x+8, y+12, x+w+8, y+h+12, 48, (0, 0, 0, 70))
-    box(x, y, x+w, y+h, 48, "#15171c")
-    box(x+10, y+10, x+w-10, y+h-10, 40, "#232a44")
-    box(x+w/2-55, y+22, x+w/2+55, y+46, 12, "#05060a")
-    write(x+66, y+36, "9:41", 17, "white")
-    box(x+w-78, y+28, x+w-40, y+44, 4, "white")
-    box(x+28, y+66, x+w-28, y+h-32, 26, "#f7f8fb")
-    box(x+w-92, y+84, x+w-46, y+130, 12, color)
-    write(x+w-69, y+107, "$", 26, "white")
-    write(x+170, y+107, title, 28, "#161a22")
-    if amount:
-        d.text(((x+w/2)*S, (y+188)*S), f"{'-' if 'خصم' in text else ''}${amount:,}", font=font(54), fill=color, anchor="mm")
-    lines = wrap(text.split(":")[-1].strip(), 23, w - 90)[:2]
-    for i, line in enumerate(lines):
-        write(x+w/2, y + (248 if amount else 185) + i*36, line, 23, "#444b5a")
-
-# (اسم الشيء، الكلمات التي تظهره)
-ITEMS = (("biscuit", "بسكوت|بسكوتة"), ("juice", "عصير|عصيرا"), ("vase", "مزهرية"), ("blackcar", "سيارة سوداء"),
-         ("car", "سيارة|عربية|وسيارة"), ("bus", "أتوبيس"), ("dozer", "جرافات|الجرافات"), ("papers", "أوراق|ورق|الورق|قرض"),
-         ("key", "مفتاح|المفتاح"), ("food", "فول|رغيف|رغيفا|الطعام"), ("money", "مليون|ألف|الفلوس|فلوس|أغنى"), ("bags", "ملابس"))
-CROWDS = (("attackers", "رجلان"), ("claimants", "ابن عمه|الناس"), ("friend", "صاحبه"), ("neighbors", "جيرانه"),
-          ("kids", "أطفالهم|أطفال"), ("villagers", "أهل القرية|الجميع|الشباب|النساء|بينهم"), ("uncle", "خاله"))
-LOOKS = {"attackers": ("#33343d", "#2b2b33"), "claimants": ("#8d6fd1", "#f2a93b", "#4fae6b"), "friend": ("#4fae6b",),
-         "neighbors": ("#e8667a", "#f2a93b", "#8d6fd1"), "kids": ("#ff7aa8", "#ffd23e", "#5b7fd1"),
-         "villagers": ("#8a7a62", "#4fae6b", "#b25a7d"), "uncle": ("#5d6d8a",)}
-
-def extras(script):
-    """[(من 0 إلى 1، [أشياء]، مجموعة أشخاص)] لكل جملة، ويستمر أثناء الرد"""
-    text = re.sub(r"[\u064B-\u0652\u0640]", "", script)
-    out = []
-    for m in re.finditer(r'"[^"]*"|«[^»]*»|[^"«.!؟?]+[.!؟?]*', text):
-        part = m.group(0)
-        if part[0] in '"«' or len(part.strip(" .،:")) < 4 or re.match(r"^\s*(و)?(قال|قالت)", part):
-            continue
-        items = [n for n, k in ITEMS if found(k, part)]
-        if "blackcar" in items and "car" in items:
-            items.remove("car")
-        if "vase" in items and re.search("انكسر|وقعت", part):
-            items[items.index("vase")] = "broken"
-        crowd = next((n for n, k in CROWDS if found(k, part)), "")
-        out.append((m.start() / max(1, len(text)), items[:2], crowd))
-    return out
-
-def item(pen, kind, x, y, t):
-    """شيء واحد مرسوم، x,y منتصف قاعدته"""
-    if kind == "biscuit":
-        pen.oval(x, y-45, 48, 45, "#d99a4e")
-        for a, b in ((-18, -60), (15, -55), (-5, -30), (22, -28)): pen.oval(x+a, y+b, 6, 6, "#6b3f22", None)
-    elif kind == "juice":
-        pen.poly([(x-38, y-110), (x+38, y-110), (x+28, y), (x-28, y)], "#ff9f1c")
-        pen.line([(x+5, y-105), (x+35, y-165)], "#e23b3b", 9)
-    elif kind in ("vase", "broken"):
-        if kind == "vase":
-            pen.oval(x, y-55, 45, 55, "#3f86c4"); pen.box(x-20, y-130, x+20, y-95, "#3f86c4", 6)
-        else:
-            for a, b, c in ((-70, 0, 40), (-15, -8, 55), (45, 0, 38), (80, -4, 25)):
-                pen.poly([(x+a-c/2, y+b), (x+a, y+b-c), (x+a+c/2, y+b-8)], "#3f86c4")
-    elif kind in ("car", "blackcar", "bus"):
-        color = {"car": "#e23b3b", "blackcar": "#1c1d22", "bus": "#f2b134"}[kind]
-        x += 6 * math.sin(t * 2)
-        if kind == "bus":
-            pen.box(x-170, y-230, x+170, y-35, color, 24)
-            for i in range(4): pen.box(x-145+i*75, y-200, x-90+i*75, y-130, "#bfe3f7", 8)
-        else:
-            pen.box(x-85, y-165, x+75, y-85, color, 35); pen.box(x-140, y-105, x+140, y-35, color, 28)
-            for a in (-65, 10): pen.box(x+a, y-148, x+a+55, y-105, "#bfe3f7", 10)
-        for a in (-85, 85): pen.oval(x+a, y-32, 32, 32, "#222222"); pen.oval(x+a, y-32, 12, 12, "#bbbbbb", None)
-    elif kind == "dozer":
-        pen.box(x-90, y-190, x+40, y-60, "#f2b134", 10); pen.box(x-70, y-175, x, y-120, "#bfe3f7", 6)
-        pen.box(x-130, y-65, x+80, y, "#333333", 30); pen.poly([(x+90, y-130), (x+135, y-130), (x+150, y), (x+90, y)], "#8a8f99")
-    elif kind == "papers":
-        for a, b in ((-35, -10), (0, -35), (30, -5)):
-            pen.box(x+a-35, y+b-95, x+a+35, y+b, "#ffffff", 4)
-            for i in range(4): pen.line([(x+a-22, y+b-75+i*18), (x+a+22, y+b-75+i*18)], "#8a8f99", 4)
-    elif kind == "key":
-        pen.oval(x-40, y-60, 32, 32, "#ffd23e"); pen.oval(x-40, y-60, 12, 12, "#8a6a2c")
-        pen.box(x-12, y-70, x+75, y-50, "#ffd23e", 4); pen.box(x+50, y-52, x+75, y-22, "#ffd23e", 3)
-    elif kind == "food":
-        pen.oval(x, y-20, 80, 28, "#ffffff"); pen.oval(x-15, y-30, 40, 18, "#8a5a2c"); pen.oval(x+40, y-38, 36, 24, "#e3b36b")
-    elif kind == "money":
-        for i, a in enumerate((-60, 0, 60)):
-            for k in range(3 + i % 2 * 2):
-                pen.box(x+a-28, y-24-k*20, x+a+28, y-k*20, "#57b96a", 5)
-    elif kind == "bags":
-        for a, c in ((-45, "#e8667a"), (45, "#5b7fd1")):
-            pen.box(x+a-35, y-90, x+a+35, y, c, 8); pen.line([(x+a-15, y-90), (x+a, y-125), (x+a+15, y-90)], "#333333", 7)
-
-def mini(pen, x, y, color, t, mood, kid=False, woman=False):
-    """شخص صغير في الخلفية بتعبير على وجهه"""
-    k = 0.7 if kid else 1
-    y += 3 * math.sin(t * 3 + x)
-    pen.oval(x, y, 42*k, 9, (0, 0, 0, 50), None)
-    for a in (-18, 18): pen.box(x+(a-9)*k, y-80*k, x+(a+9)*k, y, "#2f2f2f", 5)
-    pen.box(x-36*k, y-180*k, x+36*k, y-75*k, color, 14)
-    hy = y - 225*k
-    if woman: pen.oval(x, hy+8*k, 56*k, 62*k, "#8f3f62")
-    pen.oval(x, hy, 46*k, 46*k, SKIN)
-    if not woman: pen.d.chord([(x-46*k)*S, (hy-46*k)*S, (x+46*k)*S, (hy+20*k)*S], 185, 355, fill="#2c2d27")
-    for side in (-1, 1):
-        pen.oval(x+side*17*k, hy, 8*k, 9*k, "#222222", None)
-        if mood == "angry": pen.line([(x+side*28*k, hy-22*k), (x+side*7*k, hy-12*k)], "#222222", 5)
-        elif mood in ("sad", "scared", "sad cry"): pen.line([(x+side*28*k, hy-14*k), (x+side*7*k, hy-21*k)], "#222222", 4)
-    if mood in ("angry", "sad", "scared", "sad cry"):
-        pen.line([(x-13*k, hy+26*k), (x, hy+19*k), (x+13*k, hy+26*k)], "#222222", 4)
-    else:
-        pen.d.arc([(x-16*k)*S, (hy+6*k)*S, (x+16*k)*S, (hy+28*k)*S], 20, 160, fill="#222222", width=4*S)
-
-def group(pen, kind, t, mood):
-    colors = LOOKS[kind]
-    spots = (600, 110, 680)[:len(colors)]
-    if kind == "attackers": mood = "angry"
-    if kind in ("kids", "friend", "uncle"): mood = "happy"
-    for i, (x, c) in enumerate(zip(spots, colors)):
-        mini(pen, x, 1040 - 30*(i == 2), c, t, mood, kid=kind == "kids", woman=kind in ("neighbors", "villagers") and i == 2)
-
-ACTS = (("farm", "يزرع|زرع|يحصد"), ("play", "يلعب|لعب"), ("sleep", "ينام مرتاحا|وينام مرتاحا"),
-        ("dream", "يتخيل"), ("carry", "وحمل الشباب|حمل الشباب"), ("hug", "تحضن باب"), ("wall", "سور حجري"),
-        ("eat", "وأكل في|وطبق فول"), ("count", "يعد ويحسب"), ("cheer", "وزغردت|زغردت"))
-
-def acts(script):
-    """[(من 0 إلى 1، الحركة الجانبية)] لكل جزء من الجملة بين الفواصل"""
-    text = re.sub(r"[\u064B-\u0652\u0640]", "", script)
-    out = []
-    for m in re.finditer(r'"[^"]*"|«[^»]*»|[^"«.!؟?،]+[.!؟?،]*', text):
-        part = m.group(0)
-        if part[0] in '"«' or len(part.strip(" .،:")) < 4:
-            continue
-        out.append((m.start() / max(1, len(text)), next((n for n, k in ACTS if found(k, part)), "")))
-    return out
-
-def act_back(pen, act, t):
-    """ما يُرسم خلف البطل"""
-    if act == "farm":
-        pen.box(-5, 800, W+5, H+5, "#7a5230", 0, None)
-        for row in range(5):
-            y = 850 + row*95
-            pen.line([(0, y+28), (W, y+28)], "#5e3b22", 14)
-            for i in range(8):
-                x = 45 + i*92 + row % 2*30
-                pen.line([(x, y+20), (x, y-22)], "#3f8c45", 6)
-                for side in (-1, 1): pen.oval(x+side*15, y-22, 15, 8, "#57b96a", None)
-    elif act == "wall":
-        for row in range(3):
-            for i in range(7):
-                x = i*130 - row % 2*65 - 20
-                pen.box(x, 870+row*75, x+125, 940+row*75, "#9a9ea8", 14)
-    elif act == "hug":
-        pen.box(470, 640, 670, 1040, "#7a4a2a", 8); pen.oval(635, 850, 12, 12, "#ffd23e")
-        mini(pen, 500, 1050, "#ff7aa8", t, "sad", kid=True)
-
-def act_front(pen, act, x, t):
-    """ما يُرسم أمام البطل"""
-    if act == "farm":
-        a = math.sin(t * 6)
-        tip = (x + 190, 990 + 70*a)
-        pen.line([(x+75, 850), tip], "#a5713f", 13)
-        pen.poly([(tip[0]-10, tip[1]-10), (tip[0]+55, tip[1]+5), (tip[0]+5, tip[1]+35)], "#8a8f99")
-    elif act == "play":
-        y = 1080 - 260*abs(math.sin(t * 3))
-        pen.oval(360 + 90*math.sin(t*1.5), y, 34, 34, "#e23b3b")
-        mini(pen, 90, 1090, "#ffd23e", t, "happy", kid=True); mini(pen, 640, 1090, "#5b7fd1", t+1, "happy", kid=True)
-    elif act == "eat":
-        pen.box(130, 960, 590, 1000, "#a5713f", 10)
-        for a in (170, 530): pen.box(a, 1000, a+22, 1120, "#7a5230", 4)
-        item(pen, "food", 360, 965, t)
-    elif act == "count":
-        for i in range(3):
-            pen.oval(x - 40 + i*40, 835 - 12*abs(math.sin(t*4 + i)), 17, 17, "#ffd23e")
-    elif act == "cheer":
-        for i in range(24):
-            y = (t*190 + i*97) % 760 + 200
-            pen.box((i*131) % W, y, (i*131) % W + 14, y+20, ("#e23b3b", "#ffd23e", "#2f77bd", "#57b96a")[i % 4], 3, None)
-    elif act == "dream":
-        for i, (a, b, r) in enumerate(((440, 640, 12), (480, 595, 20))):
-            pen.oval(a, b, r, r, "white")
-        pen.oval(360, 400, 300, 175, "white")
-        pen.box(150, 370, 270, 470, "#f1d9a7"); pen.poly([(135, 370), (210, 300), (285, 370)], "#c2523c")
-        item(pen, "car", 430, 480, t)
-        item(pen, "food", 380, 350, t)
-
-def sleeping(pen, t):
-    pen.box(70, 850, 110, 1110, "#8a5a3b", 8); pen.box(90, 970, 660, 1080, "#e9e4f5", 24)
-    pen.box(120, 920, 290, 990, "#ffffff", 30)
-    pen.oval(215, 900, 80, 80, SKIN)
-    pen.d.chord([135*S, 820*S, 295*S, 940*S], 180, 340, fill=HAIR)
-    for side in (-1, 1): pen.line([(215+side*34-15, 905), (215+side*34, 912), (215+side*34+15, 905)], "#222222", 5)
-    pen.d.arc([200*S, 920*S, 232*S, 945*S], 20, 160, fill="#222222", width=4*S)
-    pen.box(280, 930 + 4*math.sin(t*2), 650, 1080, "#5b7fd1", 45)
-    for i in range(3):
-        k = (t*0.6 + i/3) % 1
-        pen.d.text(((300 + 90*k)*S, (850 - 200*k)*S), "Z", font=font(int(30 + 30*k)), fill="white", anchor="mm")
-
 def render(path, look, words, length, index=0, speech=None, audio=None):
     """look: وصف المشهد، words: الكلام المنطوق. ينتج فيديو صامت طولي"""
     full = re.sub(r"[\u064B-\u0652\u0640]", "", look + " " + words)  # التشكيل لا يؤثر على اختيار المشهد
     place = next((p for _, _, _, p in PLAN if p in BACK), "")
     back = place or pick(BACK, full, "" ) or (LAST_BACK.get(LAND) if index else "") or "room"
-    if SCRIPT and index:
-        back = LAST_BACK.get(LAND, back)  # القصة المكتوبة: المكان يتغير بالجمل فقط
     LAST_BACK[LAND] = back  # المكان لا يتغير إلا إذا تغيرت القصة
     thing = pick(PROPS, full, "question" if "؟" in words else "")
     action = pick(ACTIONS, full, ("talk", "point", "talk", "wave")[index % 4])
     mood = pick(MOODS, full, "")
-    if thing == "button" and "هاتف" in full:
-        thing = ""  # الضغط على الهاتف لا يُظهر زرًا أحمر
-    if SCRIPT:
-        thing = ""
     tokens = words.split()
     said = speakers(tokens)
     groups = [" ".join(tokens[i:i+2]) for i in range(0, len(tokens), 2)] or [""]
@@ -1112,7 +829,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
     dialogue = any(q and w == "other" for _, q, w, _ in PLAN) if PLAN else "other" in said
     out_w, out_h = (1280, 720) if LAND else (W, H)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                           "-s", f"{out_w}x{out_h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
+                           "-s", f"{out_w}x{out_h}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)
     side = 1  # أماكن الشخصيتين ثابتة
     global AGE
@@ -1131,11 +848,6 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
     voiced = sum(1 for v in levels if v) if levels else 0
     spoken_frames = 0
     prev_focus, last_frame, fade_from, fade_left = None, None, None, 0
-    line = timeline(SCRIPT, back) if SCRIPT else []
-    doing = acts(SCRIPT)
-    things = extras(SCRIPT)
-    notes = notices(SCRIPT)
-    shown_note, note_start = "", 0
     for f in range(int(length * FPS)):
         t = f / FPS
         if levels:
@@ -1143,11 +855,6 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
             spoken_frames += bool(VOICE)
         pen = Pen()
         progress = spoken_frames / voiced if voiced else t / (speech or length)
-        now = ([s for s in line if s[0] <= progress + 0.01] or line[:1] or [None])[-1]
-        if now:
-            if now[1] != back and last_frame is not None:
-                fade_from, fade_left = last_frame, 8
-            back = LAST_BACK[LAND] = now[1]
         scenery(pen, back, t)
         if SKILL_STYLE:
             pen.blur()
@@ -1162,7 +869,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
             prop(pen, thing, 360 + side * 170, 560, t)
         if "القوى" in words:
             pass  # بدون كرات طائرة
-        power = "" if SCRIPT else pick(EFFECTS, full, "")  # "بين نارين" ليست حريقًا
+        power = pick(EFFECTS, full, "")
         magic = any(w in full for w in ("معلم", "حكيم", "مدرب"))
         if power:
             effect(pen, power, x, t)
@@ -1183,25 +890,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
             gesture = action if action in ("point", "wave") else "talk"
             hero_act = gesture if who == "hero" else "idle"
             other_act = "talk" if who == "other" else "idle"
-        act = ([a for w, a in doing if w <= progress + 0.01] or [""])[-1]
-        act_back(pen, act, t)
-        cur = ([e for e in things if e[0] <= progress + 0.01] or [(0, [], "")])[-1]
-        if cur[2] and act not in ("sleep", "carry", "play"):
-            group(pen, cur[2], t, face_at(progress, mood))
-        big = [i for i in cur[1] if i in ("car", "blackcar", "bus", "dozer")]
-        for n, i in enumerate(big):
-            item(pen, i, 560 - n*400, 990, t)
-        focus = None if line else next((w for a, b, w in FOCUS if a <= progress < b), None)
-        present = ""
-        if now:
-            speaker, present = now[2], now[3]
-            who = "hero" if speaker == "hero" else "other" if speaker else ""
-            quoted = bool(speaker)
-            hero_act = "talk" if who == "hero" else "idle"
-            other_act = "talk" if who == "other" else "idle"
-            if act in ("sleep", "carry", "play", "dream", "farm"):
-                present = ""
-            dialogue = bool(present)
+        focus = next((w for a, b, w in FOCUS if a <= progress < b), None)
         if focus:
             if focus != prev_focus:
                 cam_x, cam_z = 360, 1.1
@@ -1221,11 +910,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         prev_focus = focus
         if focus:
             pass
-        elif present:
-            x, other = 210, 520
-            feel = face_at(progress, mood)
-            person(pen, other, t, STYLE_OF[present], other_act, feel if who == "other" else REACT.get(feel, ""))
-        elif not line and (magic or dialogue or (not PLAN and crowd and not thing)):
+        elif magic or dialogue or (not PLAN and crowd and not thing):
             d = -1 if magic else side
             x = 360 - d * 150
             other = 360 + d * 160
@@ -1238,19 +923,9 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         WALK = 2.0 if run and t < 2 else 1.0 if PLANT else 0.0
         JUMP = 90 * abs(math.sin((t - 0.4) * 4)) if jump and 0.4 < t < 2.0 else 0.0
         hero_x = x + (45 * math.sin(t * 5) if run and 0.6 < t < 2 else 0)
-        if act == "sleep":
-            sleeping(pen, t)
-        elif act == "carry":
-            for i, a in enumerate((150, 360, 570)):
-                mini(pen, a, 1190, ("#e8667a", "#4fae6b", "#f2a93b")[i], t*3 + i, "happy")
-            character(pen, 360, 1010 - 45*abs(math.sin(t*5)), t, "happy", "shock")
-        elif not focus:
-            feel = face_at(progress, mood)
-            character(pen, hero_x, 1112, t, REACT.get(feel, feel) if present and who == "other" else feel, hero_act)
+        if not focus:
+            character(pen, hero_x, 1112, t, face_at(progress, mood), hero_act)
         WALK = JUMP = 0.0
-        for n, i in enumerate(i for i in cur[1] if i not in big):
-            item(pen, i, (360, 130)[n] if present else (570, 140)[n], 1125, t)
-        act_front(pen, act, hero_x, t)
         # كاميرا ناعمة: حركة صغيرة وبطيئة بلا قطع
         PLANT = None
         feeling = face_at(progress, "")
@@ -1277,11 +952,6 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         pen.img = frame.copy()
         vignette(pen.img)
         pen.d = ImageDraw.Draw(pen.img, "RGBA")
-        note = ([n for a, n in notes if a <= progress + 0.01] or [""])[-1]
-        if note != shown_note:
-            shown_note, note_start = note, t
-        if note:
-            phone(pen, note, t - note_start)
         pen.text(*((640, 678) if LAND else (360, 1180 if KIND else 815)), groups[k], 50, "#5ff0ff" if who == "other" else "#ffd51f")
         shown = pen.img.resize((out_w, out_h), Image.LANCZOS).tobytes()
         ff.stdin.write(shown)
