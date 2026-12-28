@@ -220,12 +220,14 @@ REPLIES = {"thanks": "العفو، نورتنا", "suggestion": "شكراً عل
 def answer(a, banned, videos, memory):
     """بدون مبالغة (حتى 3 في اليوم): الشكر يرد بالعفو، والاقتراح بشكراً، وطالب المساعدة يُترك لصاحب القناة"""
     done, count, calls = memory.get("replied", []), 0, 0
-    for v in videos[:10]:
+    # الفيديوهات المنشورة فقط: المجدولة لسه خاصة
+    public = [v for v in videos if v["status"]["privacyStatus"] == "public"]
+    for v in public[:10]:
         try:
             items = a.get("commentThreads?part=snippet&maxResults=20&order=time&textFormat=plainText&videoId=" + v["id"])["items"]
         except Exception as e:
             print("learn: cannot read comments:", str(e)[:120])
-            break
+            continue  # فشل فيديو واحد لا يوقف الباقي
         for item in items:
             top = item["snippet"]["topLevelComment"]
             author = top["snippet"].get("authorChannelId", {}).get("value")
