@@ -252,16 +252,20 @@ def character(pen, x, ground, t, mood="", action="talk"):
     if walking:
         bob -= (PLANT[2] + PLANT[3]) * 0.35  # ارتفاع خفيف مع كل خطوة
     turn = PLANT[4] if PLANT and SHIRT == HERO_SHIRT else 0.0
+    if MOVE and SHIRT == HERO_SHIRT and not PLANT:
+        bob += MOVE[2]  # نزول الجسم: الركبتان تنثنيان لأن القدمين ثابتتان
+        x += MOVE[3]
+    drop = MOVE[2] if MOVE and SHIRT == HERO_SHIRT and not PLANT else 0
     for side in (-1, 1):
         phase = math.sin(t * 9 * max(1, WALK) + (0 if side > 0 else math.pi)) if WALK else 0
         step, lift = 26 * WALK * phase, 18 * WALK * max(0, phase)  # خطوة ورفع القدم
         if PLANT and SHIRT == HERO_SHIRT:
             step, lift = (PLANT[0], PLANT[2]) if side < 0 else (PLANT[1], PLANT[3])
         if JUMP > 5: lift = 30
-        leg(pen, (x + side*28, ground - 180 + bob * 0.5), (x + side*40 + step, ground - 9 - lift), turn)
+        leg(pen, (x + side*28, ground - 180 + (drop if drop else bob * 0.5)), (x + side*40 + step, ground - 9 - lift), side * drop / 70 if drop else turn)
         pen.oval(x + side*44 + step + 9*turn, ground - lift, 26, 11, SHOE, None)
-    pen.poly([(x-55, ground-336+bob), (x+55, ground-336+bob), (x+55, ground-174), (x-55, ground-174)], SHIRT)
-    pen.d.polygon(pen.p([(x+22, ground-334+bob), (x+53, ground-334+bob), (x+53, ground-176), (x+30, ground-176)]), fill=(0, 0, 0, 30))
+    pen.poly([(x-55, ground-336+bob), (x+55, ground-336+bob), (x+55, ground-174+drop), (x-55, ground-174+drop)], SHIRT)
+    pen.d.polygon(pen.p([(x+22, ground-334+bob), (x+53, ground-334+bob), (x+53, ground-176+drop), (x+30, ground-176+drop)]), fill=(0, 0, 0, 30))
     x += 7 * turn  # ميلة خفيفة للأمام
     swing = 0.07 * math.sin(t * 4)
     right, left = 1.33 + swing, math.pi - 1.33 + swing
@@ -274,10 +278,12 @@ def character(pen, x, ground, t, mood="", action="talk"):
     if walking:
         arm = max(-0.45, min(0.45, (PLANT[0] - PLANT[1]) / 180))
         right, left = 1.35 + arm, math.pi - 1.35 + arm
+    if MOVE and SHIRT == HERO_SHIRT and not walking:
+        right, left = MOVE[0], MOVE[1]
     if JUMP > 5: right, left = -0.9, math.pi + 0.9
     if action in ("point", "wave") and t < 0.15: right += 0.3  # تمهيد قبل الحركة
     old_r, old_l = ARMS.get(SHIRT, (right, left))
-    right, left = old_r + (right - old_r) * 0.25, old_l + (left - old_l) * 0.25
+    right, left = old_r + (right - old_r) * (1.0 if MOVE and SHIRT == HERO_SHIRT else 0.25), old_l + (left - old_l) * (1.0 if MOVE and SHIRT == HERO_SHIRT else 0.25)
     ARMS[SHIRT] = (right, left)
     limb(pen, x+72, ground-327+bob, right, 0.04, "point" if action == "point" else "fist" if "angry" in mood else "hold" if "scared" in mood else "open")
     limb(pen, x-72, ground-327+bob, left, -0.04, "fist" if "angry" in mood else "open")
@@ -443,6 +449,36 @@ def person(pen, x, t, who, action="idle", mood="happy"):
     SHIRT, HAIR, VEIL = old
 
 FOCUS = []  # [(من، إلى، الشخص)] لقطة على شخص يتكلم عنه الراوي
+
+def move_at(words, t, speech, seconds=2.6):
+    """تبدأ الحركة حين يأتي فعلها في الكلام ثم يعود البطل لوضعه"""
+    for name, frames in {**MOVES, **BUILTIN}.items():  # الأساسية المتقنة أولى
+        m = re.search(r"(?<![\u0621-\u064A])[وف]?(?:" + name + r")(?![\u0621-\u064A])", words)
+        if not m:
+            continue
+        start = speech * m.start() / max(1, len(words))
+        u = (t - start) / seconds
+        if not 0 <= u <= 1:
+            continue
+        keys = [[0, 1.35, math.pi - 1.35, 0, 0]] + [f for f in frames if 0.05 < f[0] < 0.95] + [[1, 1.35, math.pi - 1.35, 0, 0]]
+        if len(keys) == 2:
+            keys.insert(1, [0.5] + frames[-1][1:])
+        for a, b in zip(keys, keys[1:]):
+            if a[0] <= u <= b[0]:
+                k = (u - a[0]) / max(0.001, b[0] - a[0])
+                k = k * k * (3 - 2 * k)  # انتقال ناعم
+                return [a[i] + (b[i] - a[i]) * k for i in range(1, 5)]
+    return None
+
+def draw_made(pen, story, px, floor=1090):
+    """يرسم (بحد أقصى شيئين) مما صُمم للقصة إذا ذُكر اسمه في المشهد"""
+    shown = [n for n in PROPS_MADE if re.search(r"(?<![\u0621-\u064A])[وفبل]?(?:ال|لل)?" + n + r"(?![\u0621-\u064A])", story)][:2]
+    for i, name in enumerate(shown):
+        ox = px + (-150 if i and px > 360 else 150 if i else 0)
+        for x in PROPS_MADE[name]:
+            if x[0] == "box": pen.box(ox+min(x[1], x[3]), floor+min(x[2], x[4]), ox+max(x[1], x[3]), floor+max(x[2], x[4]), x[5], 8)
+            elif x[0] == "circle": pen.oval(ox+x[1], floor+x[2], abs(x[3]), abs(x[3]), x[4])
+            else: pen.poly([(ox+x[1], floor+x[2]), (ox+x[3], floor+x[4]), (ox+x[5], floor+x[6])], x[7])
 
 def friend(pen, x, t, seed, action="idle", woman=False):
     """شخصية مساعدة: لون وإكسسوار ثابتين طوال الفيديو"""
@@ -661,6 +697,13 @@ def background(pen, kind, t):
         fill("#ffd9a0", "#e0b36a", 850)
         pen.oval(560, 220, 80, 80, "#fff1b0", None)
         pen.poly([(-20, 860), (180, 640), (420, 860)], "#d9a75c", None); pen.poly([(250, 860), (520, 600), (760, 860)], "#c99549", None)
+    elif kind in CUSTOM:
+        b = CUSTOM[kind]
+        fill(b["sky"], b["ground"], 880)
+        for x in b["shapes"]:
+            if x[0] == "box": pen.box(min(x[1], x[3]), min(x[2], x[4]), max(x[1], x[3]), max(x[2], x[4]), x[5], 8)
+            elif x[0] == "circle": pen.oval(x[1], x[2], abs(x[3]), abs(x[3]), x[4])
+            else: pen.poly([(x[1], x[2]), (x[3], x[4]), (x[5], x[6])], x[7])
     elif kind == "market":
         fill("#bfe3f7", "#d8b98c", 850)
         pen.box(90, 330, 630, 850, "#f1d9a7" if kind == "school" else "#b5764a")
@@ -799,6 +842,24 @@ def plan_shot(t, length, progress, index):
         kind = "medium"
     return k, kind, u
 
+ZOOM = 1.0  # قرب الكاميرا: يضبطه المساعد من تفاعل الجمهور (0.8 إلى 1.2)
+MOVES = {}   # حركات صممها المساعد: الفعل -> [[t, يمين, يسار, نزول, ميل], ...]
+MOVE = None  # وضع الحركة الحالي للبطل
+# حركات أساسية مصممة بعناية: [t, ذراع يمين, ذراع يسار, نزول, ميل]
+_R, _L = 1.35, math.pi - 1.35
+BUILTIN = {
+    "جلس|يجلس|جلست|تجلس|قعد|يقعد": [[0.2, _R, _L, 66, 0], [0.8, 1.15, 2.0, 66, 0]],
+    "فكر|يفكر|تفكر|حيران": [[0.15, _R, 1.9, 0, 6], [0.3, -1.3, 1.9, 0, 10], [0.45, -1.55, 1.9, 0, 12], [0.6, -1.3, 1.9, 0, 14], [0.75, -1.55, 1.9, 0, 12]],
+    "صفق|يصفق|صفقوا|يصفقون": [[0.14, 1.82, 1.32, 0, 0], [0.26, 2.1, 1.04, 0, 0], [0.38, 1.82, 1.32, 0, 0], [0.5, 2.1, 1.04, 0, 0],
+                              [0.62, 1.82, 1.32, 0, 0], [0.74, 2.1, 1.04, 0, 0], [0.86, 1.82, 1.32, 0, 0]],
+    "احتفل|يحتفل|فاز|يفوز|فرح|يفرح": [[0.1, 1.5, 1.65, 26, 0], [0.3, -1.0, 4.15, 0, 0], [0.5, -0.7, 3.85, 14, 0], [0.7, -1.0, 4.15, 0, 0], [0.85, -0.6, 3.75, 6, 0]],
+    "حمل|يحمل|تحمل|رفع|يرفع": [[0.2, 1.0, 2.15, 50, 8], [0.45, 0.35, 2.8, 24, 4], [0.8, 0.3, 2.85, 0, 0]],
+    "أعطى|يعطي|أعطاه|يمد|مد": [[0.18, 1.6, 1.8, 0, -8], [0.35, 0.15, 1.8, 0, 20], [0.75, 0.1, 1.8, 0, 22]],
+    "تعب|يتعب|حزين|خسر|يخسر": [[0.25, 1.55, 1.6, 16, -6], [0.8, 1.6, 1.55, 24, -10]],
+}
+PROPS_MADE = {}  # أشياء صممها المساعد: الاسم -> أشكال
+CUSTOM = {}  # خلفيات صممها المساعد: أشكال وألوان فقط
+SPEED = 1.0  # سرعة انسياب الكاميرا المتعلَّمة
 PLAN = []   # خطة المخرج للمشهد: [(البداية من 0 إلى 1، حوار؟، المتكلم "hero"/"other"، المكان)]
 CAMS = {}   # مكان الكاميرا يستمر من مشهد للتالي
 LAST_BACK = {}
@@ -858,6 +919,7 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         scenery(pen, back, t)
         if SKILL_STYLE:
             pen.blur()
+        draw_made(pen, full, 540 if not dialogue else 365)
         enter = min(1, t / 0.6)
         x = 210 if thing else 360
         PLANT = None
@@ -924,7 +986,10 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
         JUMP = 90 * abs(math.sin((t - 0.4) * 4)) if jump and 0.4 < t < 2.0 else 0.0
         hero_x = x + (45 * math.sin(t * 5) if run and 0.6 < t < 2 else 0)
         if not focus:
+            global MOVE
+            MOVE = move_at(words, t, speech or length)
             character(pen, hero_x, 1112, t, face_at(progress, mood), hero_act)
+            MOVE = None
         WALK = JUMP = 0.0
         # كاميرا ناعمة: حركة صغيرة وبطيئة بلا قطع
         PLANT = None
@@ -937,14 +1002,14 @@ def render(path, look, words, length, index=0, speech=None, audio=None):
             goal_z = (1.14 if dialogue else 1.3) if feeling else 1.12
         else:
             goal_x, goal_z = 360, 1.04
-        cam_x += (goal_x - cam_x) * 0.035
-        cam_z += (goal_z - cam_z) * 0.03
+        cam_x += (goal_x - cam_x) * 0.035 * SPEED
+        cam_z += (goal_z - cam_z) * 0.03 * SPEED
         CAMS[LAND] = (cam_x, cam_z)
         face_w = min(1, max(0, (cam_z - 1.04) / 0.45))
         face_y = 682 * S
         if LAND:
             face_y = pen.d.pt(0, face_y)[1]
-        frame = camera(pen.img, to_px(cam_x), max(1.02, cam_z), face_y, face_w)
+        frame = camera(pen.img, to_px(cam_x), max(1.02, 1 + (cam_z - 1) * ZOOM), face_y, face_w)
         if fade_left:  # ذوبان ناعم بين اللقطتين
             frame = Image.blend(fade_from, frame, 1 - fade_left / 11)
             fade_left -= 1
