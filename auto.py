@@ -182,6 +182,8 @@ PLACE_TAG = r"[\[\]]\s*مكان\s*:\s*([^\[\]\n]{2,20}?)\s*[\[\]]"
 def direct(scripts):
     """المخرج: يقرر المتكلم والإحساس والمكان، وإذا تعذر يعمل بقواعد بسيطة"""
     scenes = [units_of(s) for s in scripts]
+    import learn
+    PLACES.update({name: name for name in learn.backgrounds()})
     here, places = "", []  # المكان يستمر حتى يأمر المخرج بغيره
     for s in scripts:
         found = [PLACES.get(x.strip(), "") for x in re.findall(PLACE_TAG, s)]
@@ -191,7 +193,8 @@ def direct(scripts):
     notes = {}
     try:
         listing = "\n".join(f"{n}. {'(حوار) ' if q else ''}{t}" for n, (t, q) in enumerate(flat, 1))
-        body = json.dumps({"action": "direct", "text": listing}).encode()
+        import learn
+        body = json.dumps({"action": "direct", "text": listing, "lessons": learn.style()[0], "places": list(learn.backgrounds())}).encode()
         reply = json.loads(http(WORKER, body, {"Content-Type": "application/json"})[0])["text"]
         for x in json.loads(re.search(r"\[[\s\S]*\]", reply).group(0)):
             notes[int(x["n"])] = x
@@ -342,6 +345,9 @@ def voice_batch(texts, first):
 def build_video(scripts, refs, sprite=None):
     for old in glob.glob("p[0-9]*.mp4") + glob.glob("q[0-9]*.mp4") + glob.glob("vertical.mp4"):
         os.remove(old)  # بقايا الفيديو السابق
+    if PUPPET:  # يصمم ما ينقص هذه القصة قبل الإخراج
+        import learn
+        learn.prepare(sys.modules[__name__], [], " ".join(spoken(s) for s in scripts), list(PLACES) + ["باب", "صندوق", "مفتاح", "غسالة", "زر"])
     cuts = direct(scripts) if PUPPET else []
     speech = voices([cuts[i][0] if cuts else spoken(s, True) for i, s in enumerate(scripts)])
     lengths = [x + 0.5 for x in speech]
@@ -364,6 +370,14 @@ def build_video(scripts, refs, sprite=None):
             puppet.LAND = not short  # الطويل بالعرض
             puppet.set_feels(cuts[i][0])
             puppet.PLAN = cuts[i][1]
+            import learn
+            puppet.ZOOM = learn.style()[1]  # قرب الكاميرا المتعلَّم
+            puppet.SPEED = learn.speed()
+            puppet.PROPS_MADE.update(learn.props())
+            puppet.MOVES.update(learn.moves())
+            for name, spec in learn.backgrounds().items():
+                puppet.CUSTOM[name] = spec
+                puppet.BACK.setdefault(name, name)
             puppet.FOCUS = cuts[i][2]
             MOOD_NOW[:] = [w for _, tag in puppet.FEELS for w in tag.split(" and ")]
             puppet.render(f"a{i}.mp4", visual(scene), words, lengths[i], i, speech[i], audio=f"s{i}.wav")
@@ -419,7 +433,8 @@ def load(path, default):
 def write_stats():
     s = get("channels?part=statistics&mine=true")["items"][0]["statistics"]
     top = sorted(channel_videos(), key=per_day, reverse=True)[:5]
-    json.dump({"subscribers": s.get("subscriberCount", 0), "views": s.get("viewCount", 0), "videos": s.get("videoCount", 0),
+    learned = load("stats.json", {}).get("learn", {})  # ذاكرة المساعد تبقى
+    json.dump({"learn": learned, "subscribers": s.get("subscriberCount", 0), "views": s.get("viewCount", 0), "videos": s.get("videoCount", 0),
                "top": [{"title": v["snippet"]["title"], "views": v["statistics"].get("viewCount", 0)} for v in top],
                "updated": datetime.now().strftime("%Y-%m-%d %H:%M")}, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
 
@@ -631,7 +646,17 @@ def main():
     cfg = json.load(open("settings.json", encoding="utf-8"))
     r = cfg["rules"]
     rules = f"المسموح: {r.get('allowed','')} | الممنوع: {r.get('forbidden','')} | قواعد: {r.get('extra','')}"
+    try:
+        import learn
+        rules += learn.lessons_text()
+    except Exception as e:
+        print("lessons skipped:", e)
     banned = [x.strip() for x in re.split(r"[\n,،;؛]+", r.get("forbidden", "")) if x.strip()]
+    try:  # المساعد يتعلم من الفيديوهات المنشورة، وفشله لا يوقف النشر
+        import learn
+        learn.run(sys.modules[__name__], banned)
+    except Exception as e:
+        print("learn failed:", e)
     while publish_queued("followers", cfg, banned, history):  # قصص المتابعين فوراً
         pass
     if "followers" in sys.argv:
