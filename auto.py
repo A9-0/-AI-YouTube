@@ -491,7 +491,8 @@ def clip_ranges(total, quiet=()):
     cuts = [0]
     for n in range(1, count):
         aim = total * n / count
-        near = [q for q in quiet if abs(q - aim) <= 3]  # القص عند سكتة قريبة
+        room = max(0, min(3, (SHORT_MAX - 1 - total / count) / 2))  # حتى لا يزيد جزء عن الحد فيتقص
+        near = [q for q in quiet if abs(q - aim) <= room]  # القص عند سكتة قريبة
         cuts.append(min(near, key=lambda q: abs(q - aim)) if near else aim)
     return list(zip(cuts, cuts[1:] + [total]))
 
@@ -661,11 +662,11 @@ def main():
         pass
     if "followers" in sys.argv:
         return
-    if publish_queued("books", cfg, banned, history):  # قصص ملف PDF قبل التأليف
+    long = "long" in sys.argv  # الطويل: مغامرة من 3 أجزاء
+    if not long and publish_queued("books", cfg, banned, history):  # قصص ملف PDF قبل التأليف، ما عدا ميعاد الطويل
         return
     AUTH = {"Authorization": "Bearer " + token()}
     videos = channel_videos()
-    long = "long" in sys.argv  # الطويل: مغامرة من 3 أجزاء
     genre = "مغامرة خيالية من 3 أجزاء" if long else pick_genre(videos)
     print("genre:", genre)
     rules += f" | نوع هذه المرة إجباري: {genre}. غيّر الشخصيات والمكان والبداية والنهاية عن العناوين السابقة"
