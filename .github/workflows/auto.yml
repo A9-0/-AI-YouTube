@@ -28,7 +28,7 @@ jobs:
         with:
           ref: main
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python3 auto.py ${{ github.event_name == 'push' && 'followers' || '' }} ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }} ${{ (github.event.schedule == '0 15 * * 5' || inputs.long) && 'long' || '' }}
+      - run: python3 -u auto.py ${{ github.event_name == 'push' && 'followers' || '' }} ${{ github.event.schedule == '30 */6 * * *' && 'stats' || '' }} ${{ (github.event.schedule == '0 15 * * 5' || inputs.long) && 'long' || '' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
