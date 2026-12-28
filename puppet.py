@@ -1,4 +1,4 @@
-import array, math, random, re, subprocess, wave
+import array, math, random, re, subprocess, wave, weakref
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS, S = 720, 1280, 24, 2
@@ -27,7 +27,7 @@ def to_px(x):
 class Wide:
     """يحوّل إحداثيات المشهد الطولي إلى الإطار العرضي"""
     def __init__(self, draw, pen):
-        self.draw, self.pen = draw, pen
+        self.draw, self.pen = draw, weakref.proxy(pen)  # بدون حلقة مرجعية تحبس صورة الإطار
     def pt(self, x, y):
         return ((x + (self.pen.dx - X0) * S) * K, (y - Y0 * S) * K)
     def __getattr__(self, name):
@@ -75,7 +75,7 @@ class HeadPen:
     """يرسم الرأس وما عليه أصغر وأعلى، بنفس أوامر Pen"""
     def __init__(self, pen, x, y):
         self.pen, self.x, self.y = pen, x, y
-        self.d = self
+    d = property(lambda self: self)  # بدون حلقة مرجعية
     def p(self, pts): return [(a * S, b * S) for a, b in pts]
     def xy(self, px, py):
         return self.x + (px - self.x) * HEAD_K, self.y - HEAD_UP + (py - self.y) * HEAD_K
