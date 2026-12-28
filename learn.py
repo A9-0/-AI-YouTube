@@ -104,25 +104,40 @@ def preview(kind, name, spec):
     sheet.save(out, "PNG")
     return base64.b64encode(out.getvalue()).decode()
 
+DAILY_CHECKS = 6  # أقصى فحوصات صور في اليوم، حتى تبقى الحصة للصوت والتأليف
+
+def checks_used(memory):
+    return memory.get("checks", {}).get(str(datetime.now().date()), 0)
+
 def perfect(a, kind, name, spec, check, memory):
-    """يرى التصميم ويصلحه (محاولتان)، ولا يحفظ إلا ما يحصل على 7 من 10. حد يومي 8 فحوصات"""
-    day = str(datetime.now().date())
-    used = memory.get("checks", {}).get(day, 0)
+    """يرى التصميم ويحسنه (محاولتان)، ولا يحفظ إلا ما يحصل على 6 من 10 أو أكثر"""
+    best, best_score = None, 0
     for attempt in range(2):
-        if used >= 8:
-            return None
-        body = {"action": "critique", "kind": kind, "name": name, "spec": spec, "image": preview(kind, name, spec)}
-        used += 1
-        memory["checks"] = {day: used}
-        reply = json.loads(a.http(a.WORKER, json.dumps(body).encode(), {"Content-Type": "application/json"})[0])["text"]
-        found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
-        print("learn:", kind, name, "score", found.get("score"), str(found.get("problem", ""))[:80])
-        if float(found.get("score", 0)) >= 7:
-            return spec
+        used = checks_used(memory)
+        if used >= DAILY_CHECKS:
+            break
+        try:
+            body = {"action": "critique", "kind": kind, "name": name, "spec": spec, "image": preview(kind, name, spec)}
+            memory["checks"] = {str(datetime.now().date()): used + 1}
+            reply = json.loads(a.http(a.WORKER, json.dumps(body).encode(), {"Content-Type": "application/json"})[0])["text"]
+            found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
+            score = float(found.get("score", 0))
+        except Exception as e:
+            print("learn: check failed:", str(e)[:150])
+            return best if best_score >= 6 else None
+        print("learn:", kind, name, "try", attempt + 1, "score", score, str(found.get("problem", ""))[:80])
+        if score > best_score:
+            best, best_score = spec, score
+        if score >= 8:
+            break
         fixed = check(found.get("fixed") or {})
         if not fixed:
-            return None
+            break
         spec = fixed[1]
+    if best_score >= 6:
+        return best
+    if best is not None:  # تصميم ضعيف: لا نصرف عليه حصة مرة أخرى
+        memory["failed"] = (memory.get("failed", []) + [name])[-100:]
     return None
 
 def prepare(a, banned, story, have):
@@ -133,6 +148,8 @@ def prepare(a, banned, story, have):
         stats = read_stats()
         memory = stats.setdefault("learn", {})
         saved, things = memory.setdefault("backgrounds", {}), memory.setdefault("props", {})
+        if checks_used(memory) >= DAILY_CHECKS:
+            return  # لا فحص متاح، فلا داعي لطلب تصميمات
         body = {"action": "needs", "story": story, "have": " ".join(list(have) + list(saved) + list(things) + list(memory.get("moves", {})))}
         reply = json.loads(a.http(a.WORKER, json.dumps(body).encode(), {"Content-Type": "application/json"})[0])["text"]
         found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
@@ -142,9 +159,9 @@ def prepare(a, banned, story, have):
         for key, kind, check, store, limit in (("backgrounds", "background", safe_background, saved, 80),
                                               ("props", "prop", safe_prop, things, 80),
                                               ("moves", "move", safe_move, acts, 60)):
-            for item in found.get(key, [])[:2]:
+            for item in found.get(key, [])[:1]:
                 made = check(item)
-                if not made or made[0] in have or made[0] in store or len(store) >= limit or a.blocked(made[0], banned):
+                if not made or made[0] in have or made[0] in store or made[0] in memory.get("failed", []) or len(store) >= limit or a.blocked(made[0], banned):
                     continue
                 try:
                     good = perfect(a, kind, made[0], made[1], named(check)(made[0]), memory)
@@ -184,10 +201,14 @@ def research(a, banned, memory, have):
         tips = [str(x).strip()[:160] for x in found.get("tips", [])]
         memory["web"] = [x for x in tips if x and "http" not in x and not a.blocked(x, banned)][:6]
         saved = memory.get("backgrounds", {})
-        for item in found.get("backgrounds", [])[:2]:
+        for item in found.get("backgrounds", [])[:1]:
             made = safe_background(item)
-            if made and len(saved) < 40 and not a.blocked(made[0], banned):
-                saved[made[0]] = made[1]
+            if not made or made[0] in saved or made[0] in memory.get("failed", []) or len(saved) >= 80 or a.blocked(made[0], banned):
+                continue
+            check = lambda fixed, name=made[0]: safe_background(dict(fixed, name=name)) if isinstance(fixed, dict) else None
+            good = perfect(a, "background", made[0], made[1], check, memory)
+            if good:
+                saved[made[0]] = good
                 print("learn: new background", made[0])
         memory["backgrounds"] = saved
         memory["week"] = week
@@ -198,7 +219,7 @@ REPLIES = {"thanks": "العفو، نورتنا", "suggestion": "شكراً عل
 
 def answer(a, banned, videos, memory):
     """بدون مبالغة (حتى 3 في اليوم): الشكر يرد بالعفو، والاقتراح بشكراً، وطالب المساعدة يُترك لصاحب القناة"""
-    done, count = memory.get("replied", []), 0
+    done, count, calls = memory.get("replied", []), 0, 0
     for v in videos[:10]:
         try:
             items = a.get("commentThreads?part=snippet&maxResults=20&order=time&textFormat=plainText&videoId=" + v["id"])["items"]
@@ -211,8 +232,15 @@ def answer(a, banned, videos, memory):
             if top["id"] in done or item["snippet"].get("totalReplyCount") or author == v["snippet"].get("channelId"):
                 continue
             try:
-                raw = a.ai({"action": "comment", "comment": top["snippet"]["textDisplay"]})["text"]
-                found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
+                text = top["snippet"]["textDisplay"]
+                if len(text.split()) <= 3 and re.match(r"\s*(شكرا|شكراً|تسلم|جزاك الله|ما ?شاء الله|بارك الله)", text):
+                    found = {"type": "thanks"}  # شكر واضح: لا يحتاج ذكاء اصطناعي
+                elif calls >= 5:
+                    continue
+                else:
+                    calls += 1
+                    raw = a.ai({"action": "comment", "comment": text})["text"]
+                    found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
                 kind = found.get("type")
                 # أي كلمة تدل على الشكر، ما لم يكن التعليق إساءة أو طلب مساعدة أو اقتراحاً
                 if kind == "other" and re.search(r"شكر|تسلم|جزاك|بارك الله|ما ?شاء الله|حلو|جميل|روع|ممتاز|عظمه|عظمة|تحفة|thank", top["snippet"]["textDisplay"], re.I):
@@ -263,8 +291,10 @@ def comments_of(a, vid):
         return []
     out = []
     for item in data.get("items", []):
-        text = item["snippet"]["topLevelComment"]["snippet"]["textDisplay"].strip()
-        if text and text not in QUESTIONS:
+        top = item["snippet"]["topLevelComment"]["snippet"]
+        text = top["textDisplay"].strip()
+        mine = top.get("authorChannelId", {}).get("value") == item["snippet"].get("channelId")
+        if text and not mine and text not in QUESTIONS:
             out.append(text[:200])
     return out
 
@@ -282,6 +312,51 @@ def analytics(a):
         print("learn: no analytics:", str(e)[:150])
         return {}
 
+SETTINGS = ("lessons", "direction", "camera", "speed")
+
+def measure(videos, extra, metric):
+    """وسيط نسبة المشاهدة، أو نسبة الإعجاب لو الإحصائيات غير متاحة. None لو البيانات قليلة"""
+    values = []
+    for v in videos:
+        if metric == "watched":
+            x = extra.get(v["id"], {}).get("averageViewPercentage")
+            if x is not None:
+                values.append(float(x))
+        else:
+            s = v.get("statistics", {})
+            views = int(s.get("viewCount", 0))
+            if views >= 30:
+                values.append(int(s.get("likeCount", 0)) / views)
+    values.sort()
+    return (values[(len(values) - 1) // 2] + values[len(values) // 2]) / 2 if len(values) >= 5 else None
+
+def verify(a, videos, extra, memory):
+    """يقارن الفيديوهات المنشورة بعد الدرس بما قبله، ويرجع القديم لو النتيجة أسوأ. True لو التجربة مستمرة"""
+    trial = memory.get("trial")
+    if not trial:
+        return False
+    now = datetime.now(timezone.utc)
+    since = datetime.fromisoformat(trial["since"])
+    new = [v for v in videos if v["status"]["privacyStatus"] == "public"
+           and a.parse_time(v["snippet"]["publishedAt"]) > since + timedelta(days=1)
+           and now - a.parse_time(v["snippet"]["publishedAt"]) > timedelta(days=2)]
+    result = measure(new, extra, trial["metric"])
+    if result is None:
+        if now - since < timedelta(days=21):
+            return True
+        print("learn: trial ended without enough data, keeping settings")
+    elif result < trial["base"] * 0.9:
+        memory.update(trial["old"])
+        print("learn: lessons made it worse, restored the old ones")
+    else:
+        print("learn: lessons confirmed")
+    memory.pop("trial")
+    return False
+
+def save_memory(stats, memory):
+    stats["learn"] = memory
+    json.dump(stats, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
+
 def run(a, banned):
     """a: وحدة auto. تعمل مرة في اليوم، ولا توقف النشر إذا فشلت"""
     if os.path.exists("learning_off"):
@@ -291,6 +366,7 @@ def run(a, banned):
     today = str(datetime.now().date())
     if memory.get("day") == today:
         return
+    memory["day"] = today  # محاولة واحدة في اليوم، حتى لو فشلت
     videos = a.channel_videos()
     asked = memory.get("asked", [])
     research(a, banned, memory, list(memory.get("backgrounds", {})) + ["بيت", "شارع", "مدرسة", "فصل", "مسرح", "سوق", "مطبخ",
@@ -298,7 +374,15 @@ def run(a, banned):
     question = str(memory.get("question", ""))[:120]
     ask_audience(a, videos, asked, "" if a.blocked(question, banned) or "http" in question else question)
     answer(a, banned, videos, memory)
+    memory["asked"] = asked[-200:]
+    save_memory(stats, memory)
     extra = analytics(a)
+    if verify(a, videos, extra, memory):
+        save_memory(stats, memory)
+        return  # نختبر الدروس الحالية قبل تعلم جديدة، بدون أي طلب ذكاء اصطناعي
+    if str(datetime.now().date() - timedelta(days=3)) < memory.get("learned", ""):
+        save_memory(stats, memory)
+        return
     public = sorted((v for v in videos if v["status"]["privacyStatus"] == "public"),
                     key=lambda v: v["snippet"]["publishedAt"], reverse=True)[:20]
     rows = []
@@ -308,8 +392,12 @@ def run(a, banned):
                      "likes": s.get("likeCount", 0), "comments_count": s.get("commentCount", 0),
                      "shares": x.get("shares"), "watched_percent": x.get("averageViewPercentage"),
                      "comments": comments_of(a, v["id"])[:8]})
-    memory["asked"] = asked[-200:]
     if len(rows) >= 3:
+        old = {k: memory[k] for k in SETTINGS if k in memory}
+        old.setdefault("camera", 1.0)
+        old.setdefault("speed", 1.0)
+        old.setdefault("lessons", [])
+        old.setdefault("direction", [])
         reply = a.ai({"action": "learn", "videos": rows, "old": {k: memory.get(k) for k in ("lessons", "direction", "camera")}})["text"]
         found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
         lessons = [str(x).strip()[:160] for x in found.get("lessons", [])]
@@ -324,9 +412,12 @@ def run(a, banned):
         memory["speed"] = found.get("speed", memory.get("speed", 1.0))
         memory["question"] = str(found.get("question", ""))[:120]
         memory["report"] = str(found.get("report", ""))[:1200]
-        memory["day"] = today
+        memory["learned"] = today
+        metric = "watched" if measure(public, extra, "watched") is not None else "likes"
+        base = measure(public, extra, metric)
+        if base is not None and any(memory.get(k) != old[k] for k in SETTINGS):
+            memory["trial"] = {"since": datetime.now(timezone.utc).isoformat(), "old": old, "base": base, "metric": metric}
         print("learn report:", memory["report"])
         for x in memory["lessons"] if lessons else []:
             print("lesson:", x)
-    stats["learn"] = memory
-    json.dump(stats, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
+    save_memory(stats, memory)
