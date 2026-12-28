@@ -198,46 +198,45 @@ REPLIES = {"thanks": "العفو، نورتنا", "suggestion": "شكراً عل
 
 def answer(a, banned, videos, memory):
     """بدون مبالغة (حتى 3 في اليوم): الشكر يرد بالعفو، والاقتراح بشكراً، وطالب المساعدة يُترك لصاحب القناة"""
-    done, day = memory.get("replied", []), str(datetime.now().date())
-    count = memory.get("reply_count", {}).get(day, 0)
-    mine = videos[0]["snippet"].get("channelId") if videos else None
-    items = []
-    if mine:  # أحدث التعليقات على القناة كلها، على أي فيديو قديم أو جديد
+    done, count = memory.get("replied", []), 0
+    for v in videos[:10]:
         try:
-            items = a.get("commentThreads?part=snippet&maxResults=50&order=time&textFormat=plainText&allThreadsRelatedToChannelId=" + mine)["items"]
+            items = a.get("commentThreads?part=snippet&maxResults=20&order=time&textFormat=plainText&videoId=" + v["id"])["items"]
         except Exception as e:
             print("learn: cannot read comments:", str(e)[:120])
-    for item in items:
-        video = item["snippet"].get("videoId")
-        top = item["snippet"]["topLevelComment"]
-        author = top["snippet"].get("authorChannelId", {}).get("value")
-        if not video or top["id"] in done or item["snippet"].get("totalReplyCount") or author == mine:
-            continue
-        try:
-            raw = a.ai({"action": "comment", "comment": top["snippet"]["textDisplay"]})["text"]
-            found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
-            kind = found.get("type")
-            if kind == "help":
-                # لا نحفظ نص التعليق لأن الملف قد يكون عاماً، بل رابطه فقط
-                link = f"https://youtube.com/watch?v={video}&lc={top['id']}"
-                memory["needs_you"] = (memory.get("needs_you", []) + [link])[-20:]
-                print("learn: needs your reply:", link)
-            elif kind == "suggestion" and found.get("suitable") is True:
-                lesson = str(found.get("lesson", "")).strip()[:120]
-                if lesson and "http" not in lesson and not a.blocked(lesson, banned):
-                    memory["suggestions"] = (memory.get("suggestions", []) + [lesson])[-5:]
-            if kind in REPLIES:
-                if count >= 3:
-                    continue  # يبقى للغد
-                body = {"snippet": {"parentId": top["id"], "textOriginal": REPLIES[kind]}}
-                a.http(a.YT + "comments?part=snippet", json.dumps(body).encode(), {**a.AUTH, "Content-Type": "application/json"})
-                count += 1
-                memory["reply_count"] = {day: count}
-                print("learn: replied to", kind)
-            done.append(top["id"])
-        except Exception as e:
-            print("learn: reply failed:", str(e)[:150])
             break
+        for item in items:
+            top = item["snippet"]["topLevelComment"]
+            author = top["snippet"].get("authorChannelId", {}).get("value")
+            if top["id"] in done or item["snippet"].get("totalReplyCount") or author == v["snippet"].get("channelId"):
+                continue
+            try:
+                raw = a.ai({"action": "comment", "comment": top["snippet"]["textDisplay"]})["text"]
+                found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
+                kind = found.get("type")
+                # أي كلمة تدل على الشكر، ما لم يكن التعليق إساءة أو طلب مساعدة أو اقتراحاً
+                if kind == "other" and re.search(r"شكر|تسلم|جزاك|بارك الله|ما ?شاء الله|حلو|جميل|روع|ممتاز|عظمه|عظمة|تحفة|thank", top["snippet"]["textDisplay"], re.I):
+                    kind = "thanks"
+                if kind == "help":
+                    # لا نحفظ نص التعليق لأن الملف قد يكون عاماً، بل رابطه فقط
+                    link = f"https://youtube.com/watch?v={v['id']}&lc={top['id']}"
+                    memory["needs_you"] = (memory.get("needs_you", []) + [link])[-20:]
+                    print("learn: needs your reply:", link)
+                elif kind == "suggestion" and found.get("suitable") is True:
+                    lesson = str(found.get("lesson", "")).strip()[:120]
+                    if lesson and "http" not in lesson and not a.blocked(lesson, banned):
+                        memory["suggestions"] = (memory.get("suggestions", []) + [lesson])[-5:]
+                if kind in REPLIES:
+                    if count >= 3:
+                        continue  # يبقى للغد
+                    body = {"snippet": {"parentId": top["id"], "textOriginal": REPLIES[kind]}}
+                    a.http(a.YT + "comments?part=snippet", json.dumps(body).encode(), {**a.AUTH, "Content-Type": "application/json"})
+                    count += 1
+                    print("learn: replied to", kind)
+                done.append(top["id"])
+            except Exception as e:
+                print("learn: reply failed:", str(e)[:150])
+                break
     memory["replied"] = done[-300:]
 
 def ask_audience(a, videos, asked, question=""):
@@ -311,26 +310,23 @@ def run(a, banned):
                      "comments": comments_of(a, v["id"])[:8]})
     memory["asked"] = asked[-200:]
     if len(rows) >= 3:
-        try:
-            reply = a.ai({"action": "learn", "videos": rows, "old": {k: memory.get(k) for k in ("lessons", "direction", "camera")}})["text"]
-            found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
-            lessons = [str(x).strip()[:160] for x in found.get("lessons", [])]
-            lessons = [x for x in lessons if x and not a.blocked(x, banned)][:8]
-            if lessons:
-                memory["lessons"] = lessons
-            direction = [str(x).strip()[:160] for x in found.get("direction", [])]
-            direction = [x for x in direction if x and not a.blocked(x, banned)][:6]
-            if direction:
-                memory["direction"] = direction
-            memory["camera"] = found.get("camera", memory.get("camera", 1.0))
-            memory["speed"] = found.get("speed", memory.get("speed", 1.0))
-            memory["question"] = str(found.get("question", ""))[:120]
-            memory["report"] = str(found.get("report", ""))[:1200]
-            memory["day"] = today
-            print("learn report:", memory["report"])
-            for x in memory["lessons"] if lessons else []:
-                print("lesson:", x)
-        except Exception as e:
-            print("learn: analysis skipped:", str(e)[:150])
+        reply = a.ai({"action": "learn", "videos": rows, "old": {k: memory.get(k) for k in ("lessons", "direction", "camera")}})["text"]
+        found = json.loads(re.search(r"\{[\s\S]*\}", reply).group(0))
+        lessons = [str(x).strip()[:160] for x in found.get("lessons", [])]
+        lessons = [x for x in lessons if x and not a.blocked(x, banned)][:8]
+        if lessons:
+            memory["lessons"] = lessons
+        direction = [str(x).strip()[:160] for x in found.get("direction", [])]
+        direction = [x for x in direction if x and not a.blocked(x, banned)][:6]
+        if direction:
+            memory["direction"] = direction
+        memory["camera"] = found.get("camera", memory.get("camera", 1.0))
+        memory["speed"] = found.get("speed", memory.get("speed", 1.0))
+        memory["question"] = str(found.get("question", ""))[:120]
+        memory["report"] = str(found.get("report", ""))[:1200]
+        memory["day"] = today
+        print("learn report:", memory["report"])
+        for x in memory["lessons"] if lessons else []:
+            print("lesson:", x)
     stats["learn"] = memory
     json.dump(stats, open("stats.json", "w", encoding="utf-8"), ensure_ascii=False)
