@@ -788,7 +788,8 @@ def publish(cfg, script, topic, own, banned, history, videos, trending, when=Non
         http(UP + "thumbnails/set?uploadType=media&videoId=" + vid, open("thumb.jpg", "rb").read(), {**AUTH, "Content-Type": "image/jpeg"})
     except Exception as e:
         print("thumbnail failed:", e)
-    if not short:
+    import learn
+    if not short and learn.parts_allowed():  # المساعد يوقف الأجزاء لو كانت تخسر مشاهدات
         upload_clips(title, desc, bool(cfg.get("kids")), hook, look, chosen)
 
 if __name__ == "__main__":
