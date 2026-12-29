@@ -217,6 +217,33 @@ def research(a, banned, memory, have):
 
 REPLIES = {"thanks": "العفو، نورتنا", "suggestion": "شكراً على اقتراحك"}
 
+NEGATIVE = r"[؟?]|(?<![\u0621-\u064A])(مش|مو|موش|لا|ولا|مفيش|بدون|غير|وحش|وحشة|سيء|سيئ|ممل|زفت|بس|لكن|غبي|غبية|حمار|كلب|تافه|قرف|زبالة)(?![\u0621-\u064A])"
+
+def clear_thanks(text):
+    """تعليق كله شكر فقط (أي كلمة زائدة غير معروفة تذهب للتصنيف)"""
+    words = re.sub(r"[^\u0621-\u064A ]", " ", re.sub(r"[\u064B-\u0652\u0640]", "", text)).split()
+    thanks = {"شكرا", "تسلم", "تسلمي", "جزاك", "جزاكم", "بارك", "مشكور"}
+    extra = {"الله", "خيرا", "خير", "فيك", "فيكم", "جدا", "ليك", "لك", "لكم", "يا", "ايدك", "ايديك"}
+    return bool(thanks & set(words)) and set(words) <= thanks | extra
+
+def judge_parts(a, videos, memory):
+    """هل الأجزاء تنجح؟ يقارن آخر 60 يوماً، ولو أضعف بوضوح يوقفها. تعود للتجربة حين تقل بياناتها"""
+    now = datetime.now(timezone.utc)
+    recent = [v for v in videos if v["status"]["privacyStatus"] == "public"
+              and timedelta(days=2) < now - a.parse_time(v["snippet"]["publishedAt"]) < timedelta(days=60)]
+    groups = [sorted(a.per_day(v) for v in recent if ("| الجزء" in v["snippet"]["title"]) == is_part) for is_part in (True, False)]
+    if min(map(len, groups)) < 5:
+        ok = True
+    else:
+        parts, full = (g[len(g) // 2] for g in groups)
+        ok = parts >= full * 0.7
+    if ok != memory.get("parts", True):
+        print("learn: parts", "enabled again" if ok else "stopped: they get fewer views")
+    memory["parts"] = ok
+
+def parts_allowed():
+    return os.path.exists("learning_off") or read_stats().get("learn", {}).get("parts", True)
+
 def answer(a, banned, videos, memory):
     """بدون مبالغة (حتى 3 في اليوم): الشكر يرد بالعفو، والاقتراح بشكراً، وطالب المساعدة يُترك لصاحب القناة"""
     done, count, calls = memory.get("replied", []), 0, 0
@@ -235,7 +262,7 @@ def answer(a, banned, videos, memory):
                 continue
             try:
                 text = top["snippet"]["textDisplay"]
-                if len(text.split()) <= 3 and re.match(r"\s*(شكرا|شكراً|تسلم|جزاك الله|ما ?شاء الله|بارك الله)", text):
+                if clear_thanks(text):
                     found = {"type": "thanks"}  # شكر واضح: لا يحتاج ذكاء اصطناعي
                 elif calls >= 5:
                     continue
@@ -244,8 +271,8 @@ def answer(a, banned, videos, memory):
                     raw = a.ai({"action": "comment", "comment": text})["text"]
                     found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
                 kind = found.get("type")
-                # أي كلمة تدل على الشكر، ما لم يكن التعليق إساءة أو طلب مساعدة أو اقتراحاً
-                if kind == "other" and re.search(r"شكر|تسلم|جزاك|بارك الله|ما ?شاء الله|حلو|جميل|روع|ممتاز|عظمه|عظمة|تحفة|thank", top["snippet"]["textDisplay"], re.I):
+                # كلمة شكر صريحة بلا نفي ولا سؤال (المديح يصنفه الذكاء الاصطناعي، حتى لا يُشكر على ذم)
+                if kind == "other" and re.search(r"شكر|تسلم|جزاك|بارك الله", text) and not re.search(NEGATIVE, text):
                     kind = "thanks"
                 if kind == "help":
                     # لا نحفظ نص التعليق لأن الملف قد يكون عاماً، بل رابطه فقط
@@ -376,6 +403,7 @@ def run(a, banned):
     question = str(memory.get("question", ""))[:120]
     ask_audience(a, videos, asked, "" if a.blocked(question, banned) or "http" in question else question)
     answer(a, banned, videos, memory)
+    judge_parts(a, videos, memory)
     memory["asked"] = asked[-200:]
     save_memory(stats, memory)
     extra = analytics(a)
