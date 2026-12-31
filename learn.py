@@ -225,6 +225,17 @@ def emoji_only(text):
         return None
     return "praise" if any(c in HEARTS for c in text) or "<3" in text else "ignore"
 
+# تشجيع فقط (التعليق كله): يعامل كالمدح، ولا يحتاج ذكاء اصطناعي
+SUPPORT = (r"(?:(?:لا (?:تتوقف|توقف)|(?:ما|م) ?(?:توقف|تتوقف|وقف|تقف)ش|استمر(?:وا|ي)?|واصل(?:وا|ي)?|كمل(?:وا|ي)?|اكمل(?:وا|ي)?|"
+           r"بالتوفيق|ربنا يوفقك|الله يوفقك|مستنيين(?: الجديد| الجزء الجاي)?|في انتظار الجديد|عاش|الى الامام|للامام)"
+           r"(?: يا (?:بطل|معلم|كبير))?(?: و)? ?)+")
+
+def support(text):
+    clean = re.sub(r"[\u064B-\u0652\u0640]", "", text)
+    clean = re.sub("[أإآ]", "ا", clean).replace("إلى", "الى")
+    clean = " ".join(re.sub(r"[^\u0621-\u064A ]", " ", clean).split())
+    return bool(re.fullmatch(SUPPORT, clean + " "))
+
 def refine(kind, text):
     """يفرق بين الشكر والمدح: العفو للشكر، وتسلم للمدح"""
     thanked = re.search(r"شكر|تسلم|جزاك|بارك الله|مشكور|thank", text, re.I)
@@ -296,6 +307,8 @@ def answer(a, banned, videos, memory):
                 emoji = emoji_only(text)
                 if emoji:
                     found = {"type": emoji}
+                elif support(text):
+                    found, emoji = {"type": "praise"}, "praise"
                 elif clear_thanks(text):
                     found = {"type": "thanks"}  # شكر واضح: لا يحتاج ذكاء اصطناعي
                 elif calls >= 5:
