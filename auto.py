@@ -342,6 +342,8 @@ def voice_batch(texts, first):
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes(pcm[x:y].tobytes())
     return [(y - x) / rate for x, y in zip(cuts, cuts[1:])]
 
+STORY_TITLE = ""  # العنوان يحدد إن كان الأبطال أشياء
+
 def build_video(scripts, refs, sprite=None):
     for old in glob.glob("p[0-9]*.mp4") + glob.glob("q[0-9]*.mp4") + glob.glob("vertical.mp4"):
         os.remove(old)  # بقايا الفيديو السابق
@@ -362,7 +364,7 @@ def build_video(scripts, refs, sprite=None):
         except ImportError:
             subprocess.run("sudo apt-get install -y python3-pil libraqm0", shell=True, check=True)
         import puppet
-        puppet.KIND = puppet.kind_of(" ".join(scripts))  # بشر أو جماد
+        puppet.KIND = puppet.kind_of(STORY_TITLE + " " + " ".join(scripts))  # بشر أو جماد
         puppet.HOOK = " ".join(re.split(r"[.!؟?،…]", spoken(scripts[0]))[0].split()[:4])
     for i, scene in enumerate(scripts):
         words = spoken(scene)
@@ -744,6 +746,8 @@ def publish(cfg, script, topic, own, banned, history, videos, trending, when=Non
     if cfg.get("sprite") and not ACT:
         sprite = "sprite.png"
         save(cfg["sprite"], sprite)
+    global STORY_TITLE
+    STORY_TITLE = topic
     short = build_video(scenes_of(script), cfg["references"], sprite)
     if PUPPET:
         sprite = None
