@@ -215,7 +215,35 @@ def research(a, banned, memory, have):
     except Exception as e:
         print("learn: no research:", str(e)[:150])
 
-REPLIES = {"thanks": "العفو، نورتنا", "suggestion": "شكراً على اقتراحك"}
+REPLIES = {"thanks": "العفو، نورتنا", "praise": "تسلم، نورتنا", "suggestion": "شكراً على اقتراحك"}
+HEARTS = "❤♥🧡💛💚💙💜🖤🤍🤎💖💗💕💞💓💘💝🩷🩵"
+PRAISE = r"حلو|جميل|روع|ممتاز|عظمه|عظمة|تحفة|تحفه|برافو|احسنت|أحسنت|ابداع|إبداع|ما ?شاء الله"
+
+def emoji_only(text):
+    """تعليق بلا أي حروف: "praise" لو فيه قلب، و"ignore" لغيره، وNone لو فيه كلام"""
+    if re.search(r"[A-Za-z0-9\u0621-\u064A\u0660-\u0669]", text.replace("<3", "❤")):
+        return None
+    return "praise" if any(c in HEARTS for c in text) or "<3" in text else "ignore"
+
+def refine(kind, text):
+    """يفرق بين الشكر والمدح: العفو للشكر، وتسلم للمدح"""
+    thanked = re.search(r"شكر|تسلم|جزاك|بارك الله|مشكور|thank", text, re.I)
+    if kind == "thanks" and not thanked:
+        return "praise"
+    if kind == "other" and not re.search(NEGATIVE, text):
+        return "thanks" if thanked else "praise" if re.search(PRAISE, text) else kind
+    return kind
+
+def thread_comments(a, v, item):
+    """تعليق المشاهد نفسه، أو إجابات المشاهدين تحت سؤالنا: [(رقم التعليق، رقم السلسلة، بيانات)]"""
+    top = item["snippet"]["topLevelComment"]
+    mine = v["snippet"].get("channelId")
+    if top["snippet"].get("authorChannelId", {}).get("value") != mine:
+        return [] if item["snippet"].get("totalReplyCount") else [(top["id"], top["id"], top["snippet"])]
+    if not item["snippet"].get("totalReplyCount"):
+        return []
+    replies = a.get("comments?part=snippet&maxResults=50&textFormat=plainText&parentId=" + top["id"])["items"]
+    return [(c["id"], top["id"], c["snippet"]) for c in replies if c["snippet"].get("authorChannelId", {}).get("value") != mine]
 
 NEGATIVE = r"[؟?]|(?<![\u0621-\u064A])(مش|مو|موش|لا|ولا|مفيش|بدون|غير|وحش|وحشة|سيء|سيئ|ممل|زفت|بس|لكن|غبي|غبية|حمار|كلب|تافه|قرف|زبالة)(?![\u0621-\u064A])"
 
@@ -255,14 +283,20 @@ def answer(a, banned, videos, memory):
         except Exception as e:
             print("learn: cannot read comments:", str(e)[:120])
             continue  # فشل فيديو واحد لا يوقف الباقي
-        for item in items:
-            top = item["snippet"]["topLevelComment"]
-            author = top["snippet"].get("authorChannelId", {}).get("value")
-            if top["id"] in done or item["snippet"].get("totalReplyCount") or author == v["snippet"].get("channelId"):
+        try:
+            found_comments = [c for item in items for c in thread_comments(a, v, item)]
+        except Exception as e:
+            print("learn: cannot read replies:", str(e)[:120])
+            continue
+        for cid, parent, snippet in found_comments:
+            if cid in done:
                 continue
             try:
-                text = top["snippet"]["textDisplay"]
-                if clear_thanks(text):
+                text = snippet["textDisplay"]
+                emoji = emoji_only(text)
+                if emoji:
+                    found = {"type": emoji}
+                elif clear_thanks(text):
                     found = {"type": "thanks"}  # شكر واضح: لا يحتاج ذكاء اصطناعي
                 elif calls >= 5:
                     continue
@@ -271,12 +305,11 @@ def answer(a, banned, videos, memory):
                     raw = a.ai({"action": "comment", "comment": text})["text"]
                     found = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
                 kind = found.get("type")
-                # كلمة شكر صريحة بلا نفي ولا سؤال (المديح يصنفه الذكاء الاصطناعي، حتى لا يُشكر على ذم)
-                if kind == "other" and re.search(r"شكر|تسلم|جزاك|بارك الله", text) and not re.search(NEGATIVE, text):
-                    kind = "thanks"
+                if not emoji:
+                    kind = refine(kind, text)
                 if kind == "help":
                     # لا نحفظ نص التعليق لأن الملف قد يكون عاماً، بل رابطه فقط
-                    link = f"https://youtube.com/watch?v={v['id']}&lc={top['id']}"
+                    link = f"https://youtube.com/watch?v={v['id']}&lc={cid}"
                     memory["needs_you"] = (memory.get("needs_you", []) + [link])[-20:]
                     print("learn: needs your reply:", link)
                 elif kind == "suggestion" and found.get("suitable") is True:
@@ -286,11 +319,11 @@ def answer(a, banned, videos, memory):
                 if kind in REPLIES:
                     if count >= 3:
                         continue  # يبقى للغد
-                    body = {"snippet": {"parentId": top["id"], "textOriginal": REPLIES[kind]}}
+                    body = {"snippet": {"parentId": parent, "textOriginal": REPLIES[kind]}}
                     a.http(a.YT + "comments?part=snippet", json.dumps(body).encode(), {**a.AUTH, "Content-Type": "application/json"})
                     count += 1
                     print("learn: replied to", kind)
-                done.append(top["id"])
+                done.append(cid)
             except Exception as e:
                 print("learn: reply failed:", str(e)[:150])
                 break
@@ -325,6 +358,13 @@ def comments_of(a, vid):
         mine = top.get("authorChannelId", {}).get("value") == item["snippet"].get("channelId")
         if text and not mine and text not in QUESTIONS:
             out.append(text[:200])
+        elif mine and item["snippet"].get("totalReplyCount"):
+            try:
+                replies = a.get("comments?part=snippet&maxResults=20&textFormat=plainText&parentId=" + item["snippet"]["topLevelComment"]["id"])["items"]
+                out += [c["snippet"]["textDisplay"].strip()[:200] for c in replies
+                        if c["snippet"].get("authorChannelId", {}).get("value") != item["snippet"].get("channelId")]
+            except Exception as e:
+                print("learn: cannot read replies:", str(e)[:120])
     return out
 
 def analytics(a):
