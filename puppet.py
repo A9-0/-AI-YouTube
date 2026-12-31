@@ -118,9 +118,12 @@ def limb(pen, x, y, angle, bend, pose="open"):
     pen.oval(hx, hy, 11, 11, SKIN)
 
 AGE = 0    # 0 شاب صغير، 1 ثلاثيني (شنب ودقن)، 2 مسن (شعر أبيض)
+LETTER = "ض"  # حرف البطل في مدينة الحروف
 KIND = ""  # "" بشر، وإلا نوع الجماد لكل شخصيات القصة
 HERO_SHIRT = "#53cee0"
-OBJECTS = {"car": "سيارات|عربيات|سياره|عربيه", "pen": "اقلام|قلم", "ball": "كرات|كره", "cup": "اكواب|كوب", "book": "كتب|كتاب"}
+OBJECTS = {"umbrella": "مظلات|مظله|شمسيات|شمسيه", "candle": "شموع|شمعه", "phone": "هواتف|هاتف|موبايلات|تليفونات",
+           "button": "ازرار|زر", "key": "مفاتيح|مفتاح", "cloud": "غيوم|غيمه|سحاب", "clock": "ساعات|ساعه",
+           "shoe": "احذيه|حذاء", "letter": "حروف|حرف", "car": "سيارات|عربيات|سياره|عربيه", "pen": "اقلام|قلم", "ball": "كرات|كره", "cup": "اكواب|كوب", "book": "كتب|كتاب"}
 
 def plain(text):
     """بدون تشكيل وبتوحيد الهمزات والتاء المربوطة"""
@@ -149,7 +152,61 @@ def thing(pen, x, ground, t, mood, action):
     """شخصية من الجماد بنفس أسلوب العينين واليدين المنفصلتين"""
     color, b = SHIRT, 4 * math.sin(t * 3)
     fy = ground - 260 + b  # مستوى الوجه
-    if KIND == "car":
+    if KIND == "umbrella":
+        pen.line([(x, fy), (x, ground-55)], "#6b4a2c", 14)
+        pen.d.arc([(x-4)*S, (ground-80)*S, (x+50)*S, (ground-30)*S], 0, 180, fill="#6b4a2c", width=14*S)
+        dome = [(x + 150*math.cos(math.radians(d)), fy + 35 + 150*math.sin(math.radians(d))) for d in range(180, 361, 10)]
+        pen.poly(dome + [(x+100, fy+55), (x+50, fy+35), (x, fy+55), (x-50, fy+35), (x-100, fy+55)], color)
+        pen.oval(x, fy-118, 10, 14, "#6b4a2c", None)
+        fy, hands = fy - 20, fy + 110
+    elif KIND == "candle":
+        pen.box(x-65, fy-80, x+65, ground-30, color, 20)
+        pen.line([(x, fy-80), (x, fy-108)], "#333333", 7)
+        h = 8 * math.sin(t * 9)
+        pen.poly([(x-28, fy-118), (x, fy-185-h), (x+28, fy-118), (x, fy-102)], "#ff8a1f", None)
+        pen.oval(x, fy-124, 12, 20, "#ffe14a", None)
+        hands = fy + 80
+    elif KIND == "phone":
+        pen.box(x-95, fy-135, x+95, ground-35, "#2b2b2b", 30)
+        pen.box(x-80, fy-108, x+80, ground-75, color, 14, None)
+        pen.box(x-28, fy-126, x+28, fy-116, "#777777", 5, None)
+        pen.oval(x, ground-55, 12, 12, "#777777", None)
+        hands = fy + 80
+    elif KIND == "button":
+        pen.oval(x, fy+40, 135, 135, color)
+        pen.oval(x, fy+40, 110, 110, color, "#ffffff")
+        for dx in (-20, 20):
+            for dy in (112, 140): pen.oval(x+dx, fy+dy, 9, 9, "#333333", None)
+        hands = fy + 60
+    elif KIND == "key":
+        pen.oval(x, fy, 105, 105, color)
+        pen.box(x-26, fy+90, x+26, ground-25, color, 8)
+        for dy in (60, 105): pen.box(x+20, ground-dy-12, x+75, ground-dy+14, color, 4)
+        hands = fy + 110
+    elif KIND == "cloud":
+        for dx, dy, r in ((-90, 30, 70), (90, 30, 70), (-40, -40, 85), (50, -30, 80), (0, 35, 100)):
+            pen.oval(x+dx, fy+dy, r, r*0.85, "#eef6ff", None)
+        for i in range(3): pen.oval(x-60+i*60, fy+160+(t*90+i*25) % 70, 8, 13, "#5ab4ff", None)
+        hands = fy + 60
+    elif KIND == "clock":
+        for side in (-1, 1): pen.oval(x+side*85, fy-100, 38, 38, color)
+        pen.oval(x, fy+25, 135, 135, color)
+        pen.oval(x, fy+25, 108, 108, "#ffffff")
+        for a, d in ((-1.2 + t*0.3, 80), (-2.6, 55)):
+            pen.line([(x, fy+25), (x+d*math.cos(a), fy+25+d*math.sin(a))], "#999999", 7)
+        hands = fy + 60
+    elif KIND == "shoe":
+        fy = ground - 220 + b
+        pen.box(x-90, fy-70, x+40, ground-40, color, 30)
+        pen.box(x-90, ground-130, x+140, ground-30, color, 45)
+        pen.box(x-95, ground-45, x+145, ground-10, "#ffffff", 14)
+        for i in range(3): pen.line([(x-15, ground-150+i*22), (x+40, ground-138+i*22)], "#ffffff", 6)
+        hands = fy + 50
+    elif KIND == "letter":
+        pen.box(x-110, fy-110, x+110, ground-45, color, 40)
+        pen.text(x, ground-120, LETTER, 90, "#ffffff")
+        hands = fy + 70
+    elif KIND == "car":
         pen.box(x-75, fy-95, x+75, fy+10, color, 40)
         pen.box(x-120, fy-20, x+120, ground-45, color, 36)
         for side in (-1, 1):
